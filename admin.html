@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Administration — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Administration</h1>
+
+  <h2>Demandes de création de faction</h2>
+  <div id="requests" class="list"></div>
+
+  <h2>Factions</h2>
+  <form id="faction-form" class="panel">
+    <label for="f-name">Nom de la nouvelle faction</label>
+    <input id="f-name" name="name" type="text" required maxlength="60">
+    <label for="f-desc">Présentation</label>
+    <textarea id="f-desc" name="desc" maxlength="1500"></textarea>
+    <p class="hint">Après création, désignez son chef dans la liste des utilisateurs ci-dessous.</p>
+    <div class="actions"><button class="btn" type="submit">Créer la faction</button></div>
+  </form>
+  <div id="factions" class="list"></div>
+
+  <h2>Utilisateurs et fonctions</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Pseudo</th><th>E-mail</th><th>Fonction</th><th>Faction</th><th></th></tr></thead>
+    <tbody id="users"></tbody>
+  </table></div>
+
+  <h2>Modération des communiqués</h2>
+  <div id="posts" class="list"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import {
+  db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
+  query, where, orderBy, limit, serverTimestamp, writeBatch
+} from "./js/firebase.js";
+import { onReady, guard, esc, linkify, fmtDate, toast, authError, ROLES, $ } from "./js/common.js";
+
+let factions = [], requests = {};
+
+onReady(async (user, profile) => {
+  if (!guard(user, profile, ["admin"])) return;
+
+  $("#faction-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await addDoc(collection(db, "factions"), {
+        name: f.name.value.trim(), description: f.desc.value.trim(),
+        leaderUid: null, leaderPseudo: null, createdAt: serverTimestamp()
+      });
+      f.reset(); toast("Faction créée.", "ok"); await loadAll();
+    } catch (err) { toast(authError(err), "error"); }
+  });
+
+  $("#main").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-action]");
+    if (!b) return;
+    b.disabled = true;
+    try {
+      const id = b.dataset.id;
+      switch (b.dataset.action) {
+        case "approve": await approve(id); await loadAll(); break;
+        case "reject":
+          await updateDoc(doc(db, "factionRequests", id), { status: "rejected", reviewedAt: serverTimestamp() });
+          toast("Demande refusée.", "ok"); await loadAll(); break;
+        case "save-user": {
+          const row = b.closest("tr");
+          await updateDoc(doc(db, "users", id), {
+            role: row.querySelector(".u-role").value,
+            factionId: row.querySelector(".u-faction").value || null
+          });
+          toast("Fonction enregistrée.", "ok"); break;
+        }
+        case "del-faction": await deleteFaction(id); await loadAll(); break;
+        case "del-post":
+          if (confirm("Supprimer ce communiqué ?")) { await deleteDoc(doc(db, "posts", id)); await loadAll(); }
+          break;
+      }
+    } catch (err) { console.error(err); toast(authError(err), "error"); }
+    b.disabled = false;
+  });
+
+  await loadAll();
+});
+
+async function approve(id) {
+  const r = requests[id];
+  const uSnap = await getDoc(doc(db, "users", r.uid));
+  if (!uSnap.exists()) throw new Error("Utilisateur introuvable.");
+  const u = uSnap.data();
+  if (u.factionId) throw new Error("Cet utilisateur dirige déjà une faction.");
+  const fref = doc(collection(db, "factions"));
+  const batch = writeBatch(db);
+  batch.set(fref, { name: r.factionName, description: r.description || "", leaderUid: r.uid, leaderPseudo: u.pseudo, createdAt: serverTimestamp() });
+  batch.update(doc(db, "factionRequests", id), { status: "approved", factionId: fref.id, reviewedAt: serverTimestamp() });
+  batch.update(doc(db, "users", r.uid), { factionId: fref.id, ...(u.role === "joueur" ? { role: "chef" } : {}) });
+  await batch.commit();
+  toast("Faction créée, le demandeur en est le chef.", "ok");
+}
+
+async function deleteFaction(fid) {
+  const f = factions.find(x => x.id === fid);
+  if (!confirm("Supprimer la faction « " + f.name + " » avec ses communiqués et soutiens ?")) return;
+  const [posts, sups, members] = await Promise.all([
+    getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
+    getDocs(query(collection(db, "supporters"), where("factionId", "==", fid))),
+    getDocs(query(collection(db, "users"), where("factionId", "==", fid)))
+  ]);
+  const batch = writeBatch(db);
+  posts.forEach(d => batch.delete(d.ref));
+  sups.forEach(d => batch.delete(d.ref));
+  members.forEach(d => batch.update(d.ref, { factionId: null, ...(d.data().role === "chef" ? { role: "joueur" } : {}) }));
+  batch.delete(doc(db, "factions", fid));
+  await batch.commit();
+  toast("Faction supprimée.", "ok");
+}
+
+async function loadAll() {
+  const [fs, rs, us, ps] = await Promise.all([
+    getDocs(collection(db, "factions")),
+    getDocs(query(collection(db, "factionRequests"), where("status", "==", "pending"))),
+    getDocs(collection(db, "users")),
+    getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(30)))
+  ]);
+  factions = fs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  requests = {};
+  rs.docs.forEach(d => { requests[d.id] = { id: d.id, ...d.data() }; });
+
+  const pend = Object.values(requests).sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+  $("#requests").innerHTML = pend.length ? pend.map(r => `<article class="row">
+      <h3>${esc(r.factionName)}</h3>
+      <p class="meta">Demandée par ${esc(r.pseudo)} le ${fmtDate(r.createdAt)}</p>
+      <p class="prewrap">${esc(r.description)}</p>
+      <p class="prewrap"><strong>Justificatif :</strong> ${linkify(r.proof)}</p>
+      <div class="actions">
+        <button class="btn small" data-action="approve" data-id="${r.id}">Accepter</button>
+        <button class="btn danger small" data-action="reject" data-id="${r.id}">Refuser</button>
+      </div></article>`).join("") : '<p class="empty">Aucune demande en attente.</p>';
+
+  $("#factions").innerHTML = factions.length ? factions.map(f => `<div class="row"><div class="actions">
+      <h3><a href="faction.html?id=${f.id}">${esc(f.name)}</a></h3>
+      <span class="meta">${f.leaderPseudo ? "chef : " + esc(f.leaderPseudo) : "sans chef désigné"}</span>
+      <button class="btn danger small" data-action="del-faction" data-id="${f.id}">Supprimer</button></div></div>`).join("")
+    : '<p class="empty">Aucune faction.</p>';
+
+  const fOpts = '<option value="">—</option>' + factions.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
+  const users = us.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"));
+  $("#users").innerHTML = users.map(u => `<tr>
+      <td>${esc(u.pseudo)}</td><td>${esc(u.email)}</td>
+      <td><select class="u-role" aria-label="Fonction de ${esc(u.pseudo)}">${Object.entries(ROLES).map(([k, v]) =>
+        `<option value="${k}" ${u.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+      <td><select class="u-faction" aria-label="Faction de ${esc(u.pseudo)}">${fOpts.replace(`value="${u.factionId}"`, `value="${u.factionId}" selected`)}</select></td>
+      <td><button class="btn small" data-action="save-user" data-id="${u.id}">Enregistrer</button></td></tr>`).join("");
+
+  $("#posts").innerHTML = ps.empty ? '<p class="empty">Aucun communiqué.</p>' : ps.docs.map(d => { const p = d.data(); return `<div class="row">
+      <h3>${esc(p.title)}</h3><p class="meta">${esc(p.factionName)} · ${esc(p.authorPseudo)} · ${fmtDate(p.createdAt)}</p>
+      <div class="actions"><button class="btn danger small" data-action="del-post" data-id="${d.id}">Supprimer</button></div></div>`; }).join("");
+}
+</script>
+</body></html>

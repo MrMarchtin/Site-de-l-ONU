@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Faction — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <p class="meta page-title"><a href="factions.html">← Toutes les factions</a></p>
+  <div id="faction"></div>
+  <h2>Communiqués</h2>
+  <div id="posts" class="list"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, serverTimestamp } from "./js/firebase.js";
+import { onReady, qs, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+
+const fid = qs("id");
+
+onReady(async (user) => {
+  const snap = fid ? await getDoc(doc(db, "factions", fid)) : null;
+  if (!snap || !snap.exists()) { $("#main").innerHTML = '<div class="notice">Cette faction n’existe pas.</div>'; return; }
+  const f = snap.data();
+  document.title = f.name + " — ONU";
+  const supRef = user ? doc(db, "supporters", user.uid + "_" + fid) : null;
+
+  async function render() {
+    const [sup, posts, mine] = await Promise.all([
+      getDocs(query(collection(db, "supporters"), where("factionId", "==", fid))),
+      getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
+      supRef ? getDoc(supRef) : Promise.resolve(null)
+    ]);
+    const supporting = mine && mine.exists();
+    const button = !user
+      ? '<a class="btn" href="connexion.html">Connectez-vous pour soutenir</a>'
+      : `<button id="toggle" class="btn ${supporting ? "secondary" : ""}" type="button">${supporting ? "Retirer mon soutien" : "Soutenir cette faction"}</button>`;
+    $("#faction").innerHTML = `
+      <h1>${esc(f.name)}</h1>
+      <p class="meta">${sup.size} soutien(s)${f.leaderPseudo ? " · dirigée par " + esc(f.leaderPseudo) : ""}</p>
+      <p class="prewrap">${esc(f.description)}</p>
+      <div class="actions">${button}</div>`;
+    const t = $("#toggle");
+    if (t) t.onclick = async () => {
+      t.disabled = true;
+      try {
+        if (supporting) await deleteDoc(supRef);
+        else await setDoc(supRef, { uid: user.uid, factionId: fid, factionName: f.name, createdAt: serverTimestamp() });
+        await render();
+      } catch (e) { toast(authError(e), "error"); t.disabled = false; }
+    };
+    const list = posts.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    $("#posts").innerHTML = list.length ? list.map(p => `
+      <article class="row"><h3>${esc(p.title)}</h3>
+      <p class="meta">${fmtDate(p.createdAt)} · ${esc(p.authorPseudo)}</p>
+      <p class="prewrap">${esc(p.content)}</p></article>`).join("") : '<p class="empty">Aucun communiqué pour le moment.</p>';
+  }
+  await render();
+});
+</script>
+</body></html>

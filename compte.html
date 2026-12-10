@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Mon compte — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Mon compte</h1>
+  <div id="profile" class="panel"></div>
+
+  <h2>Factions que je soutiens</h2>
+  <div id="subs" class="list"></div>
+
+  <h2>Demande de création de faction</h2>
+  <div id="requests"></div>
+  <form id="req-form" class="panel hidden">
+    <label for="q-name">Nom de la faction</label>
+    <input id="q-name" name="name" type="text" required maxlength="60">
+    <label for="q-desc">Présentation</label>
+    <textarea id="q-desc" name="desc" maxlength="1500"></textarea>
+    <label for="q-proof">Justificatif</label>
+    <textarea id="q-proof" name="proof" required maxlength="1000"></textarea>
+    <p class="hint">Lien vers une capture d’écran (Discord, Imgur…) ou explication de votre légitimité. Seuls les administrateurs peuvent le lire.</p>
+    <div class="actions"><button class="btn" type="submit">Envoyer la demande</button></div>
+  </form>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, collection, getDocs, deleteDoc, doc, query, where } from "./js/firebase.js";
+import { onReady, guard, esc, fmtDate, toast, authError, submitFactionRequest, ROLES, $ } from "./js/common.js";
+
+const STATUS = { pending: ["En attente", ""], approved: ["Acceptée", "ok"], rejected: ["Refusée", "bad"] };
+
+onReady(async (user, profile) => {
+  if (!guard(user, profile)) return;
+
+  $("#profile").innerHTML = `<p><strong>${esc(profile.pseudo)}</strong><br><span class="meta">${esc(profile.email)}</span></p>
+    <p><span class="badge">${esc(ROLES[profile.role] || profile.role)}</span></p>`;
+
+  async function loadSubs() {
+    const s = await getDocs(query(collection(db, "supporters"), where("uid", "==", user.uid)));
+    $("#subs").innerHTML = s.empty ? '<p class="empty">Vous ne soutenez aucune faction. <a href="factions.html">Voir les factions</a></p>'
+      : s.docs.map(d => { const x = d.data(); return `<div class="row"><div class="actions">
+          <a href="faction.html?id=${esc(x.factionId)}"><h3>${esc(x.factionName)}</h3></a>
+          <button class="btn secondary small" data-id="${d.id}">Retirer mon soutien</button></div></div>`; }).join("");
+    $("#subs").querySelectorAll("button").forEach(b => b.onclick = async () => {
+      try { await deleteDoc(doc(db, "supporters", b.dataset.id)); await loadSubs(); }
+      catch (e) { toast(authError(e), "error"); }
+    });
+  }
+
+  async function loadRequests() {
+    const r = await getDocs(query(collection(db, "factionRequests"), where("uid", "==", user.uid)));
+    const list = r.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    $("#requests").innerHTML = list.map(x => `<div class="row"><h3>${esc(x.factionName)}
+      <span class="badge ${STATUS[x.status][1]}">${STATUS[x.status][0]}</span></h3>
+      <p class="meta">Demande du ${fmtDate(x.createdAt)}</p></div>`).join("");
+    const pending = list.some(x => x.status === "pending");
+    $("#req-form").classList.toggle("hidden", !(profile.role === "joueur" && !pending));
+    if (profile.role !== "joueur" && !list.length)
+      $("#requests").innerHTML = '<p class="empty">Votre rôle ne permet pas de demander une nouvelle faction.</p>';
+  }
+
+  $("#req-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, proof = f.proof.value.trim();
+    const btn = f.querySelector("button"); btn.disabled = true;
+    try {
+      await submitFactionRequest(user.uid, profile.pseudo, { name: f.name.value.trim(), description: f.desc.value.trim(), proof });
+      f.reset(); toast("Demande envoyée.", "ok"); await loadRequests();
+    } catch (err) { toast(authError(err), "error"); }
+    btn.disabled = false;
+  });
+
+  await Promise.all([loadSubs(), loadRequests()]);
+});
+</script>
+</body></html>

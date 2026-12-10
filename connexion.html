@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Connexion — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <div class="auth-box">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-login" aria-selected="true">Connexion</button>
+      <button type="button" role="tab" id="tab-register" aria-selected="false">Créer un compte</button>
+    </div>
+
+    <form id="login-form" class="panel">
+      <label for="l-email">Adresse e-mail</label>
+      <input id="l-email" name="email" type="email" required autocomplete="email">
+      <label for="l-pw">Mot de passe</label>
+      <input id="l-pw" name="password" type="password" required autocomplete="current-password">
+      <div class="actions"><button class="btn" type="submit">Se connecter</button>
+      <button id="forgot" class="btn secondary" type="button">Mot de passe oublié</button></div>
+    </form>
+
+    <form id="register-form" class="panel hidden">
+      <label for="r-pseudo">Pseudo Minecraft</label>
+      <input id="r-pseudo" name="pseudo" type="text" required maxlength="32" autocomplete="nickname">
+      <label for="r-email">Adresse e-mail</label>
+      <input id="r-email" name="email" type="email" required autocomplete="email">
+      <label for="r-pw">Mot de passe</label>
+      <input id="r-pw" name="password" type="password" required minlength="6" autocomplete="new-password">
+      <label for="r-pw2">Confirmer le mot de passe</label>
+      <input id="r-pw2" name="password2" type="password" required minlength="6" autocomplete="new-password">
+
+      <label class="inline" style="margin-top:1.2rem"><input type="checkbox" name="wantFaction" id="want"> Je souhaite demander la création d’une faction</label>
+      <div id="faction-fields" class="hidden">
+        <label for="r-fname">Nom de la faction</label>
+        <input id="r-fname" name="factionName" type="text" maxlength="60">
+        <label for="r-fdesc">Présentation</label>
+        <textarea id="r-fdesc" name="factionDesc" maxlength="1500"></textarea>
+        <label for="r-proof">Justificatif</label>
+        <textarea id="r-proof" name="proof" maxlength="1000"></textarea>
+        <p class="hint">Lien vers une capture d’écran (Discord, Imgur…) ou explication de votre légitimité. Seuls les administrateurs peuvent le lire.</p>
+      </div>
+      <div class="actions"><button class="btn" type="submit">Créer mon compte</button></div>
+    </form>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import {
+  auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  sendPasswordResetEmail, doc, setDoc, serverTimestamp
+} from "./js/firebase.js";
+import { onReady, toast, authError, submitFactionRequest, $ } from "./js/common.js";
+
+let registering = false;
+
+onReady((user) => { if (user && !registering) location.href = "compte.html"; });
+
+function showTab(name) {
+  const login = name === "login";
+  $("#login-form").classList.toggle("hidden", !login);
+  $("#register-form").classList.toggle("hidden", login);
+  $("#tab-login").setAttribute("aria-selected", login);
+  $("#tab-register").setAttribute("aria-selected", !login);
+}
+$("#tab-login").onclick = () => showTab("login");
+$("#tab-register").onclick = () => showTab("register");
+if (location.hash === "#inscription") showTab("register");
+$("#want").onchange = (e) => $("#faction-fields").classList.toggle("hidden", !e.target.checked);
+
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await signInWithEmailAndPassword(auth, f.email.value.trim(), f.password.value); }
+  catch (err) { toast(authError(err), "error"); }
+});
+
+$("#forgot").onclick = async () => {
+  const email = $("#l-email").value.trim();
+  if (!email) return toast("Saisissez d’abord votre adresse e-mail.", "error");
+  try { await sendPasswordResetEmail(auth, email); toast("E-mail de réinitialisation envoyé.", "ok"); }
+  catch (err) { toast(authError(err), "error"); }
+};
+
+$("#register-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const pseudo = f.pseudo.value.trim();
+  const want = f.wantFaction.checked;
+  const proof = f.proof.value.trim();
+  const fname = f.factionName.value.trim();
+  if (f.password.value !== f.password2.value) return toast("Les mots de passe ne correspondent pas.", "error");
+  if (want && (!fname || !proof)) return toast("Indiquez le nom de la faction et un justificatif.", "error");
+
+  const btn = f.querySelector("button[type=submit]");
+  btn.disabled = true; registering = true;
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, f.email.value.trim(), f.password.value);
+    const uid = cred.user.uid;
+    await setDoc(doc(db, "users", uid), {
+      pseudo, email: f.email.value.trim(), role: "joueur", factionId: null, createdAt: serverTimestamp()
+    });
+    if (want) await submitFactionRequest(uid, pseudo, { name: fname, description: f.factionDesc.value.trim(), proof });
+    location.href = "compte.html";
+  } catch (err) {
+    registering = false; btn.disabled = false;
+    toast(authError(err), "error");
+  }
+});
+</script>
+</body></html>

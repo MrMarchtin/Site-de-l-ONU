@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Espace judiciaire — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Espace judiciaire</h1>
+  <p class="lead">Créez les livres des lois, puis collez le texte de chaque loi : il s’affiche aussitôt sur le site.</p>
+
+  <h2>Livres des lois</h2>
+  <form id="book-form" class="panel">
+    <label for="b-title">Titre du livre</label>
+    <input id="b-title" name="title" type="text" required maxlength="100">
+    <label for="b-order">Numéro</label>
+    <input id="b-order" name="order" type="number" min="1" required>
+    <label for="b-desc">Description</label>
+    <textarea id="b-desc" name="desc" maxlength="500"></textarea>
+    <div class="actions"><button class="btn" type="submit">Ajouter le livre</button></div>
+  </form>
+  <div id="books" class="list"></div>
+
+  <h2 id="law-title">Publier une loi</h2>
+  <form id="law-form" class="panel">
+    <input type="hidden" name="id">
+    <label for="l-book">Livre</label>
+    <select id="l-book" name="bookId" required></select>
+    <label for="l-number">Référence (ex. 1.4 ou Article 12)</label>
+    <input id="l-number" name="number" type="text" required maxlength="30">
+    <label for="l-title">Intitulé</label>
+    <input id="l-title" name="title" type="text" required maxlength="150">
+    <label for="l-summary">Résumé (facultatif)</label>
+    <textarea id="l-summary" name="summary" maxlength="1000" style="min-height:70px"></textarea>
+    <label for="l-content">Texte de la loi</label>
+    <textarea id="l-content" name="content" required style="min-height:300px"></textarea>
+    <p class="hint">Les sauts de ligne sont conservés. Copiez-collez le texte depuis votre document.</p>
+    <div class="actions">
+      <button class="btn" type="submit" id="law-submit">Publier la loi</button>
+      <button class="btn secondary hidden" type="button" id="law-cancel">Annuler la modification</button>
+    </div>
+  </form>
+
+  <h2>Lois publiées</h2>
+  <div id="laws" class="list"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import {
+  db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
+  query, orderBy, serverTimestamp
+} from "./js/firebase.js";
+import { onReady, guard, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+
+let books = [], laws = [];
+
+onReady(async (user, profile) => {
+  if (!guard(user, profile, ["juge", "admin"])) return;
+  await loadAll();
+
+  $("#book-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await addDoc(collection(db, "books"), {
+        title: f.title.value.trim(), order: Number(f.order.value),
+        description: f.desc.value.trim(), createdAt: serverTimestamp()
+      });
+      f.reset(); toast("Livre ajouté.", "ok"); await loadAll();
+    } catch (err) { toast(authError(err), "error"); }
+  });
+
+  $("#law-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, id = f.id.value;
+    const book = books.find(b => b.id === f.bookId.value);
+    if (!book) return toast("Choisissez un livre.", "error");
+    const btn = $("#law-submit"); btn.disabled = true;
+    try {
+      const data = {
+        bookId: book.id, bookTitle: book.title, number: f.number.value.trim(),
+        title: f.title.value.trim(), summary: f.summary.value.trim(), content: f.content.value.trim()
+      };
+      if (id) {
+        await updateDoc(doc(db, "laws", id), { ...data, updatedAt: serverTimestamp() });
+        toast("Loi modifiée.", "ok");
+      } else {
+        await addDoc(collection(db, "laws"), { ...data, authorUid: user.uid, createdAt: serverTimestamp() });
+        toast("Loi publiée.", "ok");
+      }
+      resetLawForm(); await loadAll();
+    } catch (err) { toast(authError(err), "error"); }
+    btn.disabled = false;
+  });
+
+  $("#law-cancel").onclick = resetLawForm;
+});
+
+function resetLawForm() {
+  const f = $("#law-form");
+  f.reset(); f.id.value = "";
+  $("#law-title").textContent = "Publier une loi";
+  $("#law-submit").textContent = "Publier la loi";
+  $("#law-cancel").classList.add("hidden");
+}
+
+function editLaw(l) {
+  const f = $("#law-form");
+  f.id.value = l.id; f.bookId.value = l.bookId; f.number.value = l.number;
+  f.title.value = l.title; f.summary.value = l.summary || ""; f.content.value = l.content || "";
+  $("#law-title").textContent = "Modifier la loi " + l.number;
+  $("#law-submit").textContent = "Enregistrer les modifications";
+  $("#law-cancel").classList.remove("hidden");
+  f.scrollIntoView({ behavior: "smooth" });
+}
+
+async function loadAll() {
+  const [bs, ls] = await Promise.all([
+    getDocs(query(collection(db, "books"), orderBy("order"))),
+    getDocs(query(collection(db, "laws"), orderBy("createdAt", "desc")))
+  ]);
+  books = bs.docs.map(d => ({ id: d.id, ...d.data() }));
+  laws = ls.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  const keep = $("#l-book").value;
+  $("#l-book").innerHTML = books.map(b => `<option value="${b.id}">Livre ${esc(b.order)} — ${esc(b.title)}</option>`).join("");
+  if (keep) $("#l-book").value = keep;
+
+  $("#books").innerHTML = books.length ? books.map(b => `<div class="row"><div class="actions">
+      <h3>Livre ${esc(b.order)} — ${esc(b.title)}</h3>
+      <button class="btn danger small" data-book="${b.id}">Supprimer</button></div></div>`).join("")
+    : '<p class="empty">Aucun livre. Créez-en un pour pouvoir publier des lois.</p>';
+  $("#books").querySelectorAll("[data-book]").forEach(btn => btn.onclick = async () => {
+    const id = btn.dataset.book;
+    if (laws.some(l => l.bookId === id)) return toast("Ce livre contient encore des lois.", "error");
+    if (!confirm("Supprimer ce livre ?")) return;
+    try { await deleteDoc(doc(db, "books", id)); await loadAll(); } catch (err) { toast(authError(err), "error"); }
+  });
+
+  $("#laws").innerHTML = laws.length ? laws.map(l => `<article class="row">
+      <span class="ref">${esc(l.bookTitle)} · ${esc(l.number)}</span><h3>${esc(l.title)}</h3>
+      <p class="meta">Publiée le ${fmtDate(l.createdAt)}</p>
+      <div class="actions"><button class="btn secondary small" data-edit="${l.id}">Modifier</button>
+      <button class="btn danger small" data-del="${l.id}">Supprimer</button></div></article>`).join("")
+    : '<p class="empty">Aucune loi publiée.</p>';
+  $("#laws").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editLaw(laws.find(l => l.id === b.dataset.edit)));
+  $("#laws").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const l = laws.find(x => x.id === b.dataset.del);
+    if (!confirm("Supprimer la loi « " + l.title + " » ?")) return;
+    try { await deleteDoc(doc(db, "laws", l.id)); await loadAll(); }
+    catch (err) { toast(authError(err), "error"); }
+  });
+}
+</script>
+</body></html>

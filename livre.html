@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Livre des lois — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <p class="meta page-title"><a href="index.html#livres">← Tous les livres</a></p>
+  <div id="book"></div>
+  <div id="laws" class="list"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, doc, getDoc, getDocs, collection, query, where } from "./js/firebase.js";
+import { onReady, qs, esc, fmtDate, $ } from "./js/common.js";
+
+onReady(async () => {
+  const id = qs("id");
+  const snap = id ? await getDoc(doc(db, "books", id)) : null;
+  if (!snap || !snap.exists()) { $("#book").innerHTML = '<div class="notice">Ce livre n’existe pas.</div>'; return; }
+  const b = snap.data();
+  document.title = b.title + " — ONU";
+  $("#book").innerHTML = `<span class="ref">Livre ${esc(b.order)}</span><h1>${esc(b.title)}</h1><p class="lead">${esc(b.description)}</p>`;
+
+  const ls = await getDocs(query(collection(db, "laws"), where("bookId", "==", id)));
+  const laws = ls.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(a.number).localeCompare(String(b.number), "fr", { numeric: true }));
+  $("#laws").innerHTML = laws.length ? laws.map(l => `
+    <article class="row" id="${l.id}">
+      <span class="ref">${esc(l.number)}</span>
+      <h3>${esc(l.title)}</h3>
+      ${l.summary ? `<p class="prewrap">${esc(l.summary)}</p>` : ""}
+      <p class="meta">Publiée le ${fmtDate(l.createdAt)}${l.updatedAt ? " · modifiée le " + fmtDate(l.updatedAt) : ""}</p>
+      <details><summary>Lire le texte complet</summary><div class="law-text prewrap">${esc(l.content)}</div></details>
+    </article>`).join("") : '<p class="empty">Aucune loi dans ce livre pour le moment.</p>';
+
+  const h = location.hash.slice(1);
+  const target = h && document.getElementById(h);
+  if (target) { target.querySelector("details").open = true; target.scrollIntoView(); }
+});
+</script>
+</body></html>

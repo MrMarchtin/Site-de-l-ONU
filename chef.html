@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Ma faction — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title" id="title">Ma faction</h1>
+
+  <form id="desc-form" class="panel">
+    <label for="c-desc">Présentation de la faction</label>
+    <textarea id="c-desc" name="desc" maxlength="1500"></textarea>
+    <div class="actions"><button class="btn" type="submit">Enregistrer</button></div>
+  </form>
+
+  <h2>Publier un communiqué</h2>
+  <form id="post-form" class="panel">
+    <label for="p-title">Titre</label>
+    <input id="p-title" name="title" type="text" required maxlength="120">
+    <label for="p-content">Contenu</label>
+    <textarea id="p-content" name="content" required maxlength="5000"></textarea>
+    <div class="actions"><button class="btn" type="submit">Publier</button></div>
+  </form>
+
+  <h2>Mes communiqués</h2>
+  <div id="posts" class="list"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, collection, query, where, serverTimestamp } from "./js/firebase.js";
+import { onReady, guard, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+
+onReady(async (user, profile) => {
+  if (!guard(user, profile, ["chef", "admin"])) return;
+  if (!profile.factionId) {
+    $("#main").innerHTML = '<div class="notice">Aucune faction n’est associée à votre compte. Une demande de création se fait depuis <a href="compte.html">Mon compte</a>.</div>';
+    return;
+  }
+  const fid = profile.factionId;
+  const fs = await getDoc(doc(db, "factions", fid));
+  if (!fs.exists()) { $("#main").innerHTML = '<div class="notice">Votre faction est introuvable.</div>'; return; }
+  const faction = fs.data();
+  $("#title").textContent = faction.name;
+  $("#c-desc").value = faction.description || "";
+
+  $("#desc-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await updateDoc(doc(db, "factions", fid), { description: e.target.desc.value.trim() }); toast("Présentation enregistrée.", "ok"); }
+    catch (err) { toast(authError(err), "error"); }
+  });
+
+  $("#post-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await addDoc(collection(db, "posts"), {
+        factionId: fid, factionName: faction.name, authorUid: user.uid, authorPseudo: profile.pseudo,
+        title: f.title.value.trim(), content: f.content.value.trim(), createdAt: serverTimestamp()
+      });
+      f.reset(); toast("Communiqué publié.", "ok"); await loadPosts();
+    } catch (err) { toast(authError(err), "error"); }
+  });
+
+  async function loadPosts() {
+    const s = await getDocs(query(collection(db, "posts"), where("factionId", "==", fid)));
+    const list = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    $("#posts").innerHTML = list.length ? list.map(p => `<article class="row"><h3>${esc(p.title)}</h3>
+      <p class="meta">${fmtDate(p.createdAt)}</p><p class="prewrap">${esc(p.content)}</p>
+      <div class="actions"><button class="btn danger small" data-id="${p.id}">Supprimer</button></div></article>`).join("")
+      : '<p class="empty">Vous n’avez encore rien publié.</p>';
+    $("#posts").querySelectorAll("button").forEach(b => b.onclick = async () => {
+      if (!confirm("Supprimer ce communiqué ?")) return;
+      try { await deleteDoc(doc(db, "posts", b.dataset.id)); await loadPosts(); }
+      catch (err) { toast(authError(err), "error"); }
+    });
+  }
+  await loadPosts();
+});
+</script>
+</body></html>

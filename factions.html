@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Factions — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Les factions</h1>
+  <p class="lead">Toutes les factions reconnues par l’ONU. Créez un compte pour apporter votre soutien à l’une d’elles.</p>
+  <div id="factions" class="grid"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, collection, getDocs } from "./js/firebase.js";
+import { onReady, esc } from "./js/common.js";
+
+onReady(async () => {
+  const [fs, ss] = await Promise.all([getDocs(collection(db, "factions")), getDocs(collection(db, "supporters"))]);
+  const count = {};
+  ss.forEach(d => { const f = d.data().factionId; count[f] = (count[f] || 0) + 1; });
+  const list = fs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  document.getElementById("factions").innerHTML = list.length ? list.map(f => `
+    <a class="card" href="faction.html?id=${f.id}">
+      <h3>${esc(f.name)}</h3>
+      <p>${esc((f.description || "").slice(0, 140))}</p>
+      <p class="meta">${count[f.id] || 0} soutien(s)${f.leaderPseudo ? " · dirigée par " + esc(f.leaderPseudo) : ""}</p>
+    </a>`).join("") : '<p class="empty">Aucune faction reconnue pour le moment.</p>';
+});
+</script>
+</body></html>

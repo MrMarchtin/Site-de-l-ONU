@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>ONU — Journal officiel du serveur</title></head>
+<body>
+<header id="site-header"></header>
+<section class="hero"><div class="container">
+  <h1>Les lois du serveur</h1>
+  <p>Textes publiés par l’Organisation des Nations Unies, classés par livre. Chaque loi est consultable en pièce jointe.</p>
+</div></section>
+<main class="container" id="main">
+  <section id="livres">
+    <h2>Livres des lois</h2>
+    <div id="books" class="grid"></div>
+  </section>
+  <div class="two-col">
+    <section><h2>Dernières lois publiées</h2><div id="latest-laws" class="list"></div></section>
+    <section><h2>Communiqués des factions</h2><div id="latest-posts" class="list"></div></section>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
+import { onReady, esc, fmtDate } from "./js/common.js";
+
+onReady(async () => {
+  const [bs, ls, ps] = await Promise.all([
+    getDocs(query(collection(db, "books"), orderBy("order"))),
+    getDocs(query(collection(db, "laws"), orderBy("createdAt", "desc"), limit(6))),
+    getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(6)))
+  ]);
+
+  document.getElementById("books").innerHTML = bs.empty
+    ? '<p class="empty">Aucun livre publié pour le moment.</p>'
+    : bs.docs.map(d => { const b = d.data(); return `
+      <a class="card" href="livre.html?id=${d.id}">
+        <span class="ref">Livre ${esc(b.order)}</span>
+        <h3>${esc(b.title)}</h3>
+        <p>${esc(b.description)}</p>
+      </a>`; }).join("");
+
+  document.getElementById("latest-laws").innerHTML = ls.empty
+    ? '<p class="empty">Aucune loi publiée pour le moment.</p>'
+    : ls.docs.map(d => { const l = d.data(); return `
+      <div class="row">
+        <a href="livre.html?id=${esc(l.bookId)}#${d.id}"><h3>${esc(l.number)} — ${esc(l.title)}</h3></a>
+        <p class="meta">${esc(l.bookTitle)} · publiée le ${fmtDate(l.createdAt)}</p>
+      </div>`; }).join("");
+
+  document.getElementById("latest-posts").innerHTML = ps.empty
+    ? '<p class="empty">Aucun communiqué pour le moment.</p>'
+    : ps.docs.map(d => { const p = d.data(); return `
+      <div class="row">
+        <a href="faction.html?id=${esc(p.factionId)}"><h3>${esc(p.title)}</h3></a>
+        <p class="meta">${esc(p.factionName)} · ${fmtDate(p.createdAt)}</p>
+      </div>`; }).join("");
+});
+</script>
+</body></html>
