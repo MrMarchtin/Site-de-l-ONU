@@ -10,7 +10,7 @@
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, collection, getDocs, query, orderBy } from "./js/firebase.js";
-import { onReady, esc } from "./js/common.js";
+import { onReady, esc, byPosition } from "./js/common.js";
 
 onReady(async () => {
   const [bs, ls] = await Promise.all([
@@ -21,7 +21,7 @@ onReady(async () => {
   ls.docs.forEach(d => { const l = { id: d.id, ...d.data() }; (byBook[l.bookId] ||= []).push(l); });
   document.getElementById("toc").innerHTML = bs.empty ? '<p class="empty">Aucun livre publié pour le moment.</p>' : bs.docs.map(d => {
     const b = d.data();
-    const laws = (byBook[d.id] || []).sort((a, c) => String(a.number).localeCompare(String(c.number), "fr", { numeric: true }));
+    const laws = (byBook[d.id] || []).sort(byPosition);
     return `<section>
       <h2><span class="titre">Livre ${esc(b.order)}</span><a href="livre.html?id=${d.id}" style="text-decoration:none;color:inherit">${esc(b.title)}</a></h2>
       <p class="lead">${esc(b.description)}</p>

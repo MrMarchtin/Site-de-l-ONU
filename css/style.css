@@ -151,3 +151,11 @@ td select { padding: .3rem; }
   .law-page { border: 0; box-shadow: none; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } a.card:hover { transform: none; } }
+
+.law-text ul { margin: 0 0 1rem 1.2rem; padding: 0; }
+.law-text li { margin: .3rem 0; }
+.law-text .table-wrap { margin: 1rem 0 1.5rem; max-width: 640px; font-family: "Segoe UI", system-ui, sans-serif; }
+.law-text .table-wrap table { margin: 0; font-size: .95rem; }
+.preview-book { margin: 1rem 0; }
+.preview-book ul { margin: .3rem 0 0 1.2rem; padding: 0; }
+.status { font-weight: 600; margin-top: .8rem; }

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Import des lois — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Import des lois</h1>
+  <p class="lead">Chargez un fichier texte (ou collez-en le contenu) pour créer d’un coup plusieurs livres et leurs lois. Une nouvelle importation met à jour les lois déjà présentes au lieu de les dupliquer.</p>
+
+  <div class="panel">
+    <label for="file">Fichier texte (.txt)</label>
+    <input id="file" type="file" accept=".txt,text/plain">
+    <label for="src">Contenu à importer</label>
+    <textarea id="src" style="min-height:260px;font-family:Consolas,monospace;font-size:.9rem" spellcheck="false"></textarea>
+    <div class="actions">
+      <button class="btn secondary" id="analyse" type="button">Analyser</button>
+      <button class="btn" id="run" type="button" disabled>Importer</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+
+  <div id="preview"></div>
+
+  <h2>Format attendu</h2>
+  <div class="panel">
+<pre style="margin:0;white-space:pre-wrap;font-size:.9rem">@livre 1 | Titre du livre | Description (facultative)
+@loi Livre I | Titre de la loi | Résumé (facultatif)
+# Un titre
+## Un sous-titre
+Un paragraphe de texte.
+
+- Un élément de liste
+Colonne A&lt;tabulation&gt;Colonne B   (ligne de tableau)</pre>
+    <p class="hint">Chaque ligne <code>@livre</code> commence un livre, chaque ligne <code>@loi</code> une loi dont le texte suit jusqu’à la prochaine ligne <code>@</code>. Le caractère <code>|</code> sépare les champs et ne doit pas apparaître dans un titre.</p>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import {
+  db, collection, doc, getDocs, addDoc, updateDoc, serverTimestamp
+} from "./js/firebase.js";
+import { onReady, guard, esc, wordCount, toast, authError, $ } from "./js/common.js";
+
+let parsed = null, currentUser = null;
+
+function parse(text) {
+  const books = [], errors = [];
+  let book = null, law = null;
+  text.replace(/\r\n?/g, "\n").split("\n").forEach((raw, i) => {
+    const m = raw.match(/^@(livre|loi)\s+(.*)$/i);
+    if (m) {
+      const parts = m[2].split("|").map(s => s.trim());
+      if (m[1].toLowerCase() === "livre") {
+        const order = Number(parts[0]);
+        if (!Number.isFinite(order) || !parts[1]) { errors.push(`Ligne ${i + 1} : écrire « @livre numéro | titre | description ».`); book = law = null; return; }
+        book = { order, title: parts[1], description: parts[2] || "", laws: [] };
+        books.push(book); law = null;
+      } else {
+        if (!book) { errors.push(`Ligne ${i + 1} : une ligne @loi doit suivre une ligne @livre.`); return; }
+        if (!parts[0] || !parts[1]) { errors.push(`Ligne ${i + 1} : écrire « @loi référence | titre | résumé ».`); law = null; return; }
+        law = { number: parts[0], title: parts[1], summary: parts[2] || "", lines: [] };
+        book.laws.push(law);
+      }
+      return;
+    }
+    if (law) law.lines.push(raw);
+    else if (raw.trim()) errors.push(`Ligne ${i + 1} : texte en dehors d’une loi.`);
+  });
+  books.forEach(b => b.laws.forEach(l => {
+    l.content = l.lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (!l.content) errors.push(`La loi « ${l.number} » est vide.`);
+    if (l.content.length >= 100000) errors.push(`La loi « ${l.number} » dépasse 100 000 caractères.`);
+  }));
+  if (!books.length) errors.push("Aucun livre trouvé : le texte doit commencer par une ligne @livre.");
+  return { books, errors };
+}
+
+function analyse() {
+  const { books, errors } = parse($("#src").value);
+  parsed = errors.length ? null : books;
+  const nLaws = books.reduce((n, b) => n + b.laws.length, 0);
+  $("#preview").innerHTML =
+    (errors.length ? `<div class="notice warn"><strong>À corriger avant l’import :</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>` : "") +
+    books.map(b => `<div class="panel preview-book"><h3>Livre ${esc(b.order)} — ${esc(b.title)}</h3>
+      <p class="meta">${b.laws.length} loi(s)</p>
+      <ul>${b.laws.map(l => `<li>${esc(l.number)} — ${esc(l.title)} <span class="meta">(${wordCount(l.content)} mots)</span></li>`).join("")}</ul></div>`).join("");
+  $("#run").disabled = !parsed;
+  $("#status").textContent = parsed ? `Prêt : ${books.length} livre(s) et ${nLaws} loi(s).` : "";
+}
+
+async function run() {
+  if (!parsed) return;
+  const nLaws = parsed.reduce((n, b) => n + b.laws.length, 0);
+  if (!confirm(`Importer ${parsed.length} livre(s) et ${nLaws} loi(s) ?\nLes lois déjà présentes (même livre et même référence) seront mises à jour.`)) return;
+  $("#run").disabled = true; $("#analyse").disabled = true;
+  try {
+    const [bs, ls] = await Promise.all([getDocs(collection(db, "books")), getDocs(collection(db, "laws"))]);
+    const oldBooks = bs.docs.map(d => ({ id: d.id, ...d.data() }));
+    const oldLaws = ls.docs.map(d => ({ id: d.id, ...d.data() }));
+    let done = 0;
+    for (const b of parsed) {
+      const bdata = { title: b.title, order: b.order, description: b.description };
+      const eb = oldBooks.find(x => x.title === b.title);
+      let bookId;
+      if (eb) { await updateDoc(doc(db, "books", eb.id), bdata); bookId = eb.id; }
+      else { bookId = (await addDoc(collection(db, "books"), { ...bdata, createdAt: serverTimestamp() })).id; }
+      let position = 0;
+      for (const l of b.laws) {
+        position++;
+        const data = { bookId, bookTitle: b.title, number: l.number, title: l.title, summary: l.summary, content: l.content, position };
+        const el = oldLaws.find(x => x.bookId === bookId && x.number === l.number);
+        if (el) await updateDoc(doc(db, "laws", el.id), { ...data, updatedAt: serverTimestamp() });
+        else await addDoc(collection(db, "laws"), { ...data, authorUid: currentUser.uid, createdAt: serverTimestamp() });
+        done++;
+        $("#status").textContent = `Import en cours… ${done} / ${nLaws}`;
+      }
+    }
+    try { sessionStorage.removeItem("onu-books"); } catch (e) {}
+    $("#status").textContent = `Import terminé : ${done} loi(s). Consultez la page « Lois ».`;
+    toast("Import terminé.", "ok");
+  } catch (err) {
+    console.error(err);
+    $("#status").textContent = "L’import s’est arrêté : " + authError(err);
+    toast(authError(err), "error");
+  }
+  $("#analyse").disabled = false; $("#run").disabled = !parsed;
+}
+
+onReady(async (user, profile) => {
+  if (!guard(user, profile, ["admin"])) return;
+  currentUser = user;
+  $("#file").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $("#src").value = await f.text();
+    analyse();
+  });
+  $("#analyse").onclick = analyse;
+  $("#run").onclick = run;
+});
+</script>
+</body></html>

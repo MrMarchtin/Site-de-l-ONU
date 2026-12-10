@@ -10,7 +10,7 @@
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, doc, getDoc, getDocs, collection, query, where } from "./js/firebase.js";
-import { onReady, qs, esc, fmtDate, wordCount, $ } from "./js/common.js";
+import { onReady, qs, esc, fmtDate, wordCount, byPosition, $ } from "./js/common.js";
 
 onReady(async () => {
   const id = qs("id");
@@ -21,8 +21,7 @@ onReady(async () => {
   $("#book").innerHTML = `<span class="ref">Livre ${esc(b.order)}</span><h1>${esc(b.title)}</h1><p class="lead">${esc(b.description)}</p>`;
 
   const ls = await getDocs(query(collection(db, "laws"), where("bookId", "==", id)));
-  const laws = ls.docs.map(d => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String(a.number).localeCompare(String(b.number), "fr", { numeric: true }));
+  const laws = ls.docs.map(d => ({ id: d.id, ...d.data() })).sort(byPosition);
   $("#laws").innerHTML = laws.length ? laws.map(l => `
     <article class="row">
       <span class="ref">${esc(l.number)}</span>

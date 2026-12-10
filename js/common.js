@@ -57,21 +57,40 @@ export function linkify(text) {
     '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
 
-// Met en forme le texte d'une loi : "# Titre", "## Sous-titre", paragraphes séparés par une ligne vide
+// Met en forme le texte d'une loi : "# Titre", "## Sous-titre", listes "- ", tableaux (colonnes séparées par une tabulation)
 export function renderLaw(text) {
   const out = [];
-  let para = [];
-  const flush = () => { if (para.length) { out.push(`<p>${para.join("<br>")}</p>`); para = []; } };
-  for (const raw of String(text ?? "").replace(/\r\n/g, "\n").split("\n")) {
+  let para = [], list = [], rows = [];
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.join("<br>")}</p>`); para = []; } };
+  const flushList = () => { if (list.length) { out.push(`<ul>${list.map((i) => `<li>${i}</li>`).join("")}</ul>`); list = []; } };
+  const flushRows = () => {
+    if (!rows.length) return;
+    const n = Math.max(...rows.map((r) => r.length));
+    const cells = (r, tag) => Array.from({ length: n }, (_, i) => `<${tag}>${esc(r[i] || "")}</${tag}>`).join("");
+    out.push(`<div class="table-wrap"><table><thead><tr>${cells(rows[0], "th")}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody></table></div>`);
+    rows = [];
+  };
+  const flushAll = () => { flushPara(); flushList(); flushRows(); };
+  for (const raw of String(text ?? "").replace(/\r\n?/g, "\n").split("\n")) {
     const line = raw.trim();
-    if (!line) { flush(); continue; }
+    if (!line) { flushAll(); continue; }
+    if (line.includes("\t")) { flushPara(); flushList(); rows.push(line.split("\t").map((c) => c.trim())); continue; }
+    flushRows();
     const h = line.match(/^(#{1,2})\s+(.+)$/);
-    if (h) { flush(); out.push(h[1].length === 1 ? `<h3>${esc(h[2])}</h3>` : `<h4>${esc(h[2])}</h4>`); }
-    else para.push(esc(line));
+    if (h) { flushPara(); flushList(); out.push(h[1].length === 1 ? `<h3>${esc(h[2])}</h3>` : `<h4>${esc(h[2])}</h4>`); continue; }
+    const li = line.match(/^[-•]\s+(.+)$/);
+    if (li) { flushPara(); list.push(esc(li[1])); continue; }
+    flushList();
+    para.push(esc(line));
   }
-  flush();
+  flushAll();
   return out.join("");
 }
+
+// Ordre d'affichage des lois d'un livre : champ "position" s'il existe, sinon référence
+export const byPosition = (a, b) =>
+  (a.position ?? 1e9) - (b.position ?? 1e9) ||
+  String(a.number).localeCompare(String(b.number), "fr", { numeric: true });
 
 export const wordCount = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
 
@@ -120,7 +139,7 @@ function renderChrome(user, profile) {
   ];
   if (role === "chef") nav.push(link("chef.html", "Ma faction"));
   if (role === "juge" || role === "admin") nav.push(link("juge.html", "Espace judiciaire"));
-  if (role === "admin") nav.push(link("admin.html", "Administration"));
+  if (role === "admin") nav.push(link("admin.html", "Administration"), link("import.html", "Import"));
 
   const auth_ = user
     ? `<a class="user-chip" href="compte.html" title="Mon compte">${esc((profile && profile.pseudo) || user.email)}</a>
