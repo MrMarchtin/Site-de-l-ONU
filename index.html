@@ -3,17 +3,22 @@
 <body>
 <header id="site-header"></header>
 <section class="hero"><div class="container">
+  <span class="tag">Journal officiel</span>
   <h1>Les lois du serveur</h1>
-  <p>Textes publiés par l’Organisation des Nations Unies, classés par livre. Chaque loi est consultable en pièce jointe.</p>
+  <p>Textes publiés par l’Organisation des Nations Unies, classés par livre. Chaque loi est consultable en intégralité.</p>
+  <div class="actions">
+    <a class="btn" href="lois.html">Consulter les lois</a>
+    <a class="btn secondary" href="factions.html">Voir les factions</a>
+  </div>
 </div></section>
 <main class="container" id="main">
   <section id="livres">
-    <h2>Livres des lois</h2>
+    <h2><span class="titre">Titre I</span>Les livres des lois</h2>
     <div id="books" class="grid"></div>
   </section>
   <div class="two-col">
-    <section><h2>Dernières lois publiées</h2><div id="latest-laws" class="list"></div></section>
-    <section><h2>Communiqués des factions</h2><div id="latest-posts" class="list"></div></section>
+    <section><h2><span class="titre">Titre II</span>Dernières lois</h2><div id="latest-laws" class="list"></div></section>
+    <section><h2><span class="titre">Titre III</span>Communiqués</h2><div id="latest-posts" class="list"></div></section>
   </div>
 </main>
 <footer id="site-footer"></footer>
@@ -41,7 +46,7 @@ onReady(async () => {
     ? '<p class="empty">Aucune loi publiée pour le moment.</p>'
     : ls.docs.map(d => { const l = d.data(); return `
       <div class="row">
-        <a href="livre.html?id=${esc(l.bookId)}#${d.id}"><h3>${esc(l.number)} — ${esc(l.title)}</h3></a>
+        <a href="loi.html?id=${d.id}"><h3>${esc(l.number)} — ${esc(l.title)}</h3></a>
         <p class="meta">${esc(l.bookTitle)} · publiée le ${fmtDate(l.createdAt)}</p>
       </div>`; }).join("");
 

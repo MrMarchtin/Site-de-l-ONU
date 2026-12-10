@@ -30,8 +30,8 @@
     <label for="l-summary">Résumé (facultatif)</label>
     <textarea id="l-summary" name="summary" maxlength="1000" style="min-height:70px"></textarea>
     <label for="l-content">Texte de la loi</label>
-    <textarea id="l-content" name="content" required style="min-height:300px"></textarea>
-    <p class="hint">Les sauts de ligne sont conservés. Copiez-collez le texte depuis votre document.</p>
+    <textarea id="l-content" name="content" required style="min-height:420px"></textarea>
+    <p class="hint">Collez le texte complet (jusqu’à environ 15 000 mots). Séparez les paragraphes par une ligne vide. Mise en forme : une ligne qui commence par <code># </code> devient un titre, par <code>## </code> un sous-titre.</p>
     <div class="actions">
       <button class="btn" type="submit" id="law-submit">Publier la loi</button>
       <button class="btn secondary hidden" type="button" id="law-cancel">Annuler la modification</button>
@@ -116,6 +116,7 @@ async function loadAll() {
     getDocs(query(collection(db, "books"), orderBy("order"))),
     getDocs(query(collection(db, "laws"), orderBy("createdAt", "desc")))
   ]);
+  try { sessionStorage.removeItem("onu-books"); } catch (e) {}
   books = bs.docs.map(d => ({ id: d.id, ...d.data() }));
   laws = ls.docs.map(d => ({ id: d.id, ...d.data() }));
 

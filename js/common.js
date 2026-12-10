@@ -1,6 +1,6 @@
 import {
   auth, db, configured, onAuthStateChanged, signOut,
-  doc, getDoc, addDoc, collection, serverTimestamp
+  doc, getDoc, getDocs, addDoc, collection, query, orderBy, serverTimestamp
 } from "./firebase.js";
 
 export const ROLES = {
@@ -47,33 +47,86 @@ export function authError(err) {
     "auth/weak-password": "Mot de passe trop court (6 caractères minimum).",
     "auth/invalid-email": "Adresse e-mail invalide.",
     "auth/too-many-requests": "Trop de tentatives. Réessayez plus tard.",
-    "permission-denied": "Action non autorisée avec votre rôle.",
-    "unauthorized": "Envoi du fichier non autorisé."
+    "permission-denied": "Action non autorisée avec votre rôle."
   };
   return m[err && err.code] || (err && err.message) || "Une erreur est survenue.";
 }
 
-const EMBLEM = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="20" cy="20" rx="7" ry="16" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 20h32M7 11h26M7 29h26" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>`;
+export function linkify(text) {
+  return esc(text).replace(/(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+// Met en forme le texte d'une loi : "# Titre", "## Sous-titre", paragraphes séparés par une ligne vide
+export function renderLaw(text) {
+  const out = [];
+  let para = [];
+  const flush = () => { if (para.length) { out.push(`<p>${para.join("<br>")}</p>`); para = []; } };
+  for (const raw of String(text ?? "").replace(/\r\n/g, "\n").split("\n")) {
+    const line = raw.trim();
+    if (!line) { flush(); continue; }
+    const h = line.match(/^(#{1,2})\s+(.+)$/);
+    if (h) { flush(); out.push(h[1].length === 1 ? `<h3>${esc(h[2])}</h3>` : `<h4>${esc(h[2])}</h4>`); }
+    else para.push(esc(line));
+  }
+  flush();
+  return out.join("");
+}
+
+export const wordCount = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
+
+const EMBLEM = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0b6f9c" d="M6 0h4v1h-4zM4 1h8v1h-8zM3 2h2v1h-2zM11 2h2v1h-2zM2 3h1v1h-1zM13 3h1v1h-1zM1 4h2v1h-2zM13 4h2v1h-2zM1 5h1v1h-1zM14 5h1v1h-1zM0 6h2v1h-2zM14 6h2v1h-2zM0 7h2v1h-2zM14 7h2v1h-2zM0 8h2v1h-2zM14 8h2v1h-2zM0 9h2v1h-2zM14 9h2v1h-2zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h2v1h-2zM13 11h2v1h-2zM2 12h1v1h-1zM13 12h1v1h-1zM3 13h2v1h-2zM11 13h2v1h-2zM4 14h8v1h-8zM6 15h4v1h-4z"/><path fill="#009edb" d="M5 2h2v1h-2zM9 2h2v1h-2zM3 3h2v1h-2zM6 3h1v1h-1zM9 3h4v1h-4zM2 5h1v1h-1zM4 5h3v1h-3zM9 5h5v1h-5zM2 6h5v1h-5zM9 6h5v1h-5zM2 9h5v1h-5zM9 9h5v1h-5zM2 10h5v1h-5zM9 10h5v1h-5zM3 12h4v1h-4zM9 12h4v1h-4zM5 13h2v1h-2zM9 13h2v1h-2z"/><path fill="#8fd9f3" d="M7 2h2v1h-2zM7 3h2v1h-2zM3 4h1v1h-1zM5 4h8v1h-8zM7 5h2v1h-2zM7 6h2v1h-2zM2 7h12v1h-12zM2 8h12v1h-12zM7 9h2v1h-2zM7 10h2v1h-2zM3 11h10v1h-10zM7 12h2v1h-2zM7 13h2v1h-2z"/><path fill="#e3f6fd" d="M5 3h1v1h-1zM4 4h1v1h-1zM3 5h1v1h-1z"/></svg>`;
+
+let booksMenuHtml = null;
+async function booksMenu() {
+  if (booksMenuHtml) return booksMenuHtml;
+  let books = null;
+  try {
+    const c = JSON.parse(sessionStorage.getItem("onu-books") || "null");
+    if (c && Date.now() - c.t < 300000) books = c.books;
+  } catch (e) { /* ignore */ }
+  if (!books) {
+    try {
+      const s = await getDocs(query(collection(db, "books"), orderBy("order")));
+      books = s.docs.map((d) => ({ id: d.id, order: d.data().order, title: d.data().title }));
+      try { sessionStorage.setItem("onu-books", JSON.stringify({ t: Date.now(), books })); } catch (e) { /* ignore */ }
+    } catch (e) { books = []; }
+  }
+  booksMenuHtml = `<a href="lois.html">Tous les livres</a>` +
+    books.map((b) => `<a href="livre.html?id=${esc(b.id)}">Livre ${esc(b.order)} — ${esc(b.title)}</a>`).join("");
+  return booksMenuHtml;
+}
+
+function closeMenu() {
+  const m = $("#lois-menu"), b = $("#lois-btn");
+  if (m && b) { m.classList.add("hidden"); b.setAttribute("aria-expanded", "false"); }
+}
+document.addEventListener("click", (e) => { const dd = $("#lois-dd"); if (dd && !dd.contains(e.target)) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
 
 function renderChrome(user, profile) {
   const role = profile && profile.role;
-  const links = [
-    ["index.html", "Accueil"],
-    ["index.html#livres", "Livres des lois"],
-    ["factions.html", "Factions"]
-  ];
-  if (role === "chef") links.push(["chef.html", "Ma faction"]);
-  if (role === "juge" || role === "admin") links.push(["juge.html", "Espace judiciaire"]);
-  if (role === "admin") links.push(["admin.html", "Administration"]);
-  links.push(user ? ["compte.html", "Mon compte"] : ["connexion.html", "Connexion"]);
-
   const here = location.pathname.split("/").pop() || "index.html";
-  const nav = links
-    .map(([href, label]) => {
-      const active = href === here ? ' aria-current="page"' : "";
-      return `<a href="${href}"${active}>${label}</a>`;
-    })
-    .join("");
+  const link = (href, label, pages = [href]) =>
+    `<a href="${href}"${pages.includes(here) ? ' aria-current="page"' : ""}>${label}</a>`;
+
+  const nav = [
+    link("index.html", "Accueil"),
+    `<div class="dropdown" id="lois-dd">
+       <button type="button" id="lois-btn" class="nav-btn${["lois.html", "livre.html", "loi.html"].includes(here) ? " current" : ""}" aria-haspopup="true" aria-expanded="false">Lois ▾</button>
+       <div class="menu hidden" id="lois-menu"></div>
+     </div>`,
+    link("factions.html", "Factions", ["factions.html", "faction.html"])
+  ];
+  if (role === "chef") nav.push(link("chef.html", "Ma faction"));
+  if (role === "juge" || role === "admin") nav.push(link("juge.html", "Espace judiciaire"));
+  if (role === "admin") nav.push(link("admin.html", "Administration"));
+
+  const auth_ = user
+    ? `<a class="user-chip" href="compte.html" title="Mon compte">${esc((profile && profile.pseudo) || user.email)}</a>
+       <button id="logout" class="btn secondary small" type="button">Déconnexion</button>`
+    : `<a class="btn secondary small" href="connexion.html">Connexion</a>
+       <a class="btn small" href="connexion.html#inscription">Créer un compte</a>`;
 
   const header = $("#site-header");
   if (header) {
@@ -82,14 +135,24 @@ function renderChrome(user, profile) {
         <span class="emblem">${EMBLEM}</span>
         <span class="brand-text"><strong>Organisation des Nations Unies</strong><small>Journal officiel du serveur</small></span>
       </a>
-      <nav>${nav}${user ? '<button id="logout" class="link-btn" type="button">Déconnexion</button>' : ""}</nav>
+      <nav aria-label="Navigation principale">${nav.join("")}</nav>
+      <div class="auth">${auth_}</div>
     </div>`;
     const lo = $("#logout");
     if (lo) lo.onclick = async () => { await signOut(auth); location.href = "index.html"; };
+    const btn = $("#lois-btn"), menu = $("#lois-menu");
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      if (!menu.classList.contains("hidden")) { closeMenu(); return; }
+      menu.classList.remove("hidden");
+      btn.setAttribute("aria-expanded", "true");
+      menu.innerHTML = booksMenuHtml || '<span class="menu-note">Chargement…</span>';
+      menu.innerHTML = await booksMenu();
+    };
   }
   const footer = $("#site-footer");
   if (footer) {
-    footer.innerHTML = `<div class="container">Document de jeu de rôle : l’ONU présentée ici est une institution fictive du serveur.</div>`;
+    footer.innerHTML = `<div class="container">Site de jeu de rôle : l’ONU présentée ici est une institution fictive du serveur. Site non officiel, sans lien avec Mojang ou Microsoft.</div>`;
   }
 }
 
@@ -122,11 +185,6 @@ export function onReady(cb) {
     try { await cb(user, profile); }
     catch (e) { console.error(e); toast(authError(e), "error"); }
   });
-}
-
-export function linkify(text) {
-  return esc(text).replace(/(https?:\/\/[^\s<]+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
 
 export async function submitFactionRequest(uid, pseudo, { name, description, proof }) {

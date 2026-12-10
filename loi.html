@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Loi — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <p class="crumbs" id="crumbs"><a href="lois.html">← Toutes les lois</a></p>
+  <article id="law"></article>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, doc, getDoc } from "./js/firebase.js";
+import { onReady, qs, esc, fmtDate, renderLaw, wordCount, $ } from "./js/common.js";
+
+onReady(async () => {
+  const id = qs("id");
+  const snap = id ? await getDoc(doc(db, "laws", id)) : null;
+  if (!snap || !snap.exists()) { $("#law").innerHTML = '<div class="notice">Cette loi n’existe pas.</div>'; return; }
+  const l = snap.data();
+  document.title = `${l.number} — ${l.title} — ONU`;
+  $("#crumbs").innerHTML = `<a href="lois.html">Lois</a> › <a href="livre.html?id=${esc(l.bookId)}">${esc(l.bookTitle)}</a>`;
+  $("#law").innerHTML = `
+    <span class="ref">${esc(l.number)}</span>
+    <h1>${esc(l.title)}</h1>
+    <p class="meta">${esc(l.bookTitle)} · publiée le ${fmtDate(l.createdAt)}${l.updatedAt ? " · modifiée le " + fmtDate(l.updatedAt) : ""} · environ ${wordCount(l.content)} mots</p>
+    ${l.summary ? `<p class="lead prewrap">${esc(l.summary)}</p>` : ""}
+    <div class="law-page"><div class="law-text">${renderLaw(l.content)}</div></div>
+    <div class="actions"><a class="btn secondary" href="livre.html?id=${esc(l.bookId)}">Retour au livre</a>
+    <button class="btn secondary" type="button" onclick="window.print()">Imprimer</button></div>`;
+});
+</script>
+</body></html>

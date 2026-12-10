@@ -3,14 +3,14 @@
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
-  <p class="meta page-title"><a href="index.html#livres">← Tous les livres</a></p>
+  <p class="crumbs"><a href="lois.html">← Tous les livres</a></p>
   <div id="book"></div>
   <div id="laws" class="list"></div>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, doc, getDoc, getDocs, collection, query, where } from "./js/firebase.js";
-import { onReady, qs, esc, fmtDate, $ } from "./js/common.js";
+import { onReady, qs, esc, fmtDate, wordCount, $ } from "./js/common.js";
 
 onReady(async () => {
   const id = qs("id");
@@ -24,17 +24,13 @@ onReady(async () => {
   const laws = ls.docs.map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => String(a.number).localeCompare(String(b.number), "fr", { numeric: true }));
   $("#laws").innerHTML = laws.length ? laws.map(l => `
-    <article class="row" id="${l.id}">
+    <article class="row">
       <span class="ref">${esc(l.number)}</span>
-      <h3>${esc(l.title)}</h3>
+      <h3><a href="loi.html?id=${l.id}">${esc(l.title)}</a></h3>
       ${l.summary ? `<p class="prewrap">${esc(l.summary)}</p>` : ""}
-      <p class="meta">Publiée le ${fmtDate(l.createdAt)}${l.updatedAt ? " · modifiée le " + fmtDate(l.updatedAt) : ""}</p>
-      <details><summary>Lire le texte complet</summary><div class="law-text prewrap">${esc(l.content)}</div></details>
+      <p class="meta">Publiée le ${fmtDate(l.createdAt)}${l.updatedAt ? " · modifiée le " + fmtDate(l.updatedAt) : ""} · environ ${wordCount(l.content)} mots</p>
+      <div class="actions"><a class="btn small" href="loi.html?id=${l.id}">Lire la loi</a></div>
     </article>`).join("") : '<p class="empty">Aucune loi dans ce livre pour le moment.</p>';
-
-  const h = location.hash.slice(1);
-  const target = h && document.getElementById(h);
-  if (target) { target.querySelector("details").open = true; target.scrollIntoView(); }
 });
 </script>
 </body></html>
