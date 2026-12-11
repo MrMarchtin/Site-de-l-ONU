@@ -19,7 +19,7 @@ h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; }
 h2 { font-size: 1.55rem; font-weight: 700; margin-top: 2.4rem; padding-bottom: .45rem; border-bottom: 4px solid var(--deep); }
 h3 { font-size: 1.15rem; font-weight: 600; }
 a { color: var(--un-d); }
-a:hover { color: var(--deep); }
+main a:hover:not(.btn) { color: var(--deep); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .container { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; }
 main.container { padding-bottom: 3rem; min-height: 55vh; }
@@ -30,6 +30,7 @@ code { background: var(--mist); padding: .1em .35em; }
 #site-header { background: linear-gradient(var(--grass) 0 6px, var(--grass-d) 6px 10px, var(--deep) 10px); color: #fff; border-bottom: 4px solid var(--dirt); position: relative; z-index: 30; }
 .bar { max-width: var(--max); margin: 0 auto; padding: 1.1rem 1.25rem .7rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.4rem; }
 .brand { display: flex; align-items: center; gap: .75rem; color: #fff; text-decoration: none; }
+.brand:hover, .brand:focus-visible { color: #fff; }
 .emblem { width: 44px; height: 44px; display: block; image-rendering: pixelated; }
 .emblem svg { width: 100%; height: 100%; display: block; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
