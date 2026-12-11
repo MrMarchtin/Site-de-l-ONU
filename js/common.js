@@ -95,7 +95,7 @@ export const byPosition = (a, b) =>
 
 export const wordCount = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
 
-const EMBLEM = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#4b1f87" d="M6 0h4v1h-4zM4 1h8v1h-8zM3 2h2v1h-2zM11 2h2v1h-2zM2 3h1v1h-1zM13 3h1v1h-1zM1 4h2v1h-2zM13 4h2v1h-2zM1 5h1v1h-1zM14 5h1v1h-1zM0 6h2v1h-2zM14 6h2v1h-2zM0 7h2v1h-2zM14 7h2v1h-2zM0 8h2v1h-2zM14 8h2v1h-2zM0 9h2v1h-2zM14 9h2v1h-2zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h2v1h-2zM13 11h2v1h-2zM2 12h1v1h-1zM13 12h1v1h-1zM3 13h2v1h-2zM11 13h2v1h-2zM4 14h8v1h-8zM6 15h4v1h-4z"/><path fill="#8b3df0" d="M5 2h2v1h-2zM9 2h2v1h-2zM3 3h2v1h-2zM6 3h1v1h-1zM9 3h4v1h-4zM2 5h1v1h-1zM4 5h3v1h-3zM9 5h5v1h-5zM2 6h5v1h-5zM9 6h5v1h-5zM2 9h5v1h-5zM9 9h5v1h-5zM2 10h5v1h-5zM9 10h5v1h-5zM3 12h4v1h-4zM9 12h4v1h-4zM5 13h2v1h-2zM9 13h2v1h-2z"/><path fill="#d8b8ff" d="M7 2h2v1h-2zM7 3h2v1h-2zM3 4h1v1h-1zM5 4h8v1h-8zM7 5h2v1h-2zM7 6h2v1h-2zM2 7h12v1h-12zM2 8h12v1h-12zM7 9h2v1h-2zM7 10h2v1h-2zM3 11h10v1h-10zM7 12h2v1h-2zM7 13h2v1h-2z"/><path fill="#f3e8ff" d="M5 3h1v1h-1zM4 4h1v1h-1zM3 5h1v1h-1z"/></svg>`;
+const EMBLEM = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3ceff"/><stop offset="1" stop-color="#8b3df0"/></linearGradient></defs><circle cx="20" cy="20" r="17" fill="none" stroke="url(#eg)" stroke-width="2.2"/><ellipse cx="20" cy="20" rx="7.5" ry="17" fill="none" stroke="url(#eg)" stroke-width="1.6"/><path d="M3.5 20h33M6 11.5h28M6 28.5h28" stroke="url(#eg)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
 
 let booksMenuHtml = null;
 async function booksMenu() {

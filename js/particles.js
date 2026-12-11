@@ -1,4 +1,4 @@
-// Particules violettes flottantes en arrière-plan (carrés façon Minecraft)
+// Particules violettes flottantes en arrière-plan
 export function initParticles() {
   if (document.getElementById("bg-particles")) return;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -12,7 +12,7 @@ export function initParticles() {
   const parts = [];
 
   function spawn(anywhere) {
-    const s = [2, 3, 3, 4, 5][Math.floor(Math.random() * 5)];
+    const s = [1, 1.4, 1.8, 2.2, 2.8][Math.floor(Math.random() * 5)];
     return {
       x: Math.random() * w, y: anywhere ? Math.random() * h : h + 10, s,
       vy: -(0.12 + Math.random() * 0.45) * (s / 3 + 0.4),
@@ -39,10 +39,10 @@ export function initParticles() {
     for (const p of parts) {
       const alpha = p.base * (0.55 + 0.45 * Math.sin(p.a * 3));
       ctx.fillStyle = p.col;
-      ctx.globalAlpha = alpha * 0.14;
-      ctx.fillRect(Math.round(p.x) - p.s, Math.round(p.y) - p.s, p.s * 3, p.s * 3);
+      ctx.globalAlpha = alpha * 0.12;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.s * 3.2, 0, 6.2832); ctx.fill();
       ctx.globalAlpha = alpha;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 6.2832); ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
