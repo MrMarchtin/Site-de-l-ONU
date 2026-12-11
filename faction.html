@@ -3,40 +3,106 @@
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
-  <p class="meta page-title"><a href="factions.html">← Toutes les factions</a></p>
+  <p class="crumbs"><a href="factions.html">← Toutes les factions</a></p>
   <div id="faction"></div>
-  <h2>Communiqués</h2>
-  <div id="posts" class="list"></div>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, serverTimestamp } from "./js/firebase.js";
-import { onReady, qs, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+import { onReady, qs, esc, fmtDate, toast, authError, renderLaw, $ } from "./js/common.js";
+import { ROMAN, levelFor, progressInfo } from "./js/levels.js";
 
 const fid = qs("id");
+const safeUrl = (u) => (/^https:\/\/\S+$/.test(u || "") ? u : "");
+const byDate = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+const rankText = (n) => (n === 1 ? "1er" : n + "e");
 
-onReady(async (user) => {
+onReady(async (user, profile) => {
   const snap = fid ? await getDoc(doc(db, "factions", fid)) : null;
-  if (!snap || !snap.exists()) { $("#main").innerHTML = '<div class="notice">Cette faction n’existe pas.</div>'; return; }
+  if (!snap || !snap.exists()) { $("#faction").innerHTML = '<div class="notice">Cette faction n’existe pas.</div>'; return; }
   const f = snap.data();
   document.title = f.name + " — ONU";
+
+  const [allSnap, postsSnap, conqSnap] = await Promise.all([
+    getDocs(collection(db, "factions")),
+    getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
+    getDocs(query(collection(db, "conquests"), where("factionId", "==", fid)))
+  ]);
+  const pts = (x) => Number(x.points) || 0;
+  const all = allSnap.docs.map(d => d.data());
+  const rank = 1 + all.filter(x => pts(x) > pts(f)).length;
+  const posts = postsSnap.docs.map(d => d.data()).sort(byDate);
+  const conquests = conqSnap.docs.map(d => d.data()).sort(byDate).slice(0, 10);
+  const members = Array.isArray(f.members) ? f.members : [];
+  const info = progressInfo(pts(f));
+  const lv = info.level;
+  const banner = safeUrl(f.bannerUrl);
   const supRef = user ? doc(db, "supporters", user.uid + "_" + fid) : null;
+  const canManage = profile && (profile.role === "admin" || (profile.role === "chef" && profile.factionId === fid));
 
   async function render() {
-    const [sup, posts, mine] = await Promise.all([
+    const [sup, mine] = await Promise.all([
       getDocs(query(collection(db, "supporters"), where("factionId", "==", fid))),
-      getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
       supRef ? getDoc(supRef) : Promise.resolve(null)
     ]);
     const supporting = mine && mine.exists();
     const button = !user
       ? '<a class="btn" href="connexion.html">Connectez-vous pour soutenir</a>'
       : `<button id="toggle" class="btn ${supporting ? "secondary" : ""}" type="button">${supporting ? "Retirer mon soutien" : "Soutenir cette faction"}</button>`;
+
     $("#faction").innerHTML = `
-      <h1>${esc(f.name)}</h1>
-      <p class="meta">${sup.size} soutien(s)${f.leaderPseudo ? " · dirigée par " + esc(f.leaderPseudo) : ""}</p>
-      <p class="prewrap">${esc(f.description)}</p>
-      <div class="actions">${button}</div>`;
+      <section class="f-hero">
+        ${banner ? `<img class="f-banner" src="${esc(banner)}" alt="" onerror="this.remove()">` : `<span class="f-initial">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>`}
+        <div class="f-hero-inner">
+          <div class="pills">
+            <span class="lv-badge ${"lv" + lv.n}">Niveau ${ROMAN[lv.n]} · ${esc(lv.name)}</span>
+            <span class="pill"><span class="rank">${rankText(rank)}</span> sur ${all.length} au classement</span>
+            <span class="pill">${sup.size} soutien(s)</span>
+          </div>
+          <h1>${esc(f.name)}</h1>
+          <div class="actions">${button}${canManage ? `<a class="btn secondary" href="chef.html?id=${esc(fid)}">Gérer la faction</a>` : ""}</div>
+        </div>
+      </section>
+
+      <div class="f-grid">
+        <div class="f-main">
+          <h2>Présentation</h2>
+          <p class="prewrap">${esc(f.description) || '<span class="empty">Aucune présentation.</span>'}</p>
+
+          <h2>Histoire</h2>
+          ${f.history ? `<div class="law-text">${renderLaw(f.history)}</div>` : '<p class="empty">Cette faction n’a pas encore écrit son histoire.</p>'}
+
+          <h2>Dernières conquêtes</h2>
+          ${conquests.length ? conquests.map(c => `<article class="row"><h3>${esc(c.title)}</h3>
+            <p class="meta">${fmtDate(c.createdAt)}</p><p class="prewrap">${esc(c.description)}</p></article>`).join("") : '<p class="empty">Aucune conquête enregistrée.</p>'}
+
+          <h2>Annonces</h2>
+          ${posts.length ? posts.map(p => `<article class="row"><h3>${esc(p.title)}</h3>
+            <p class="meta">${fmtDate(p.createdAt)} · ${esc(p.authorPseudo)}</p><p class="prewrap">${esc(p.content)}</p></article>`).join("") : '<p class="empty">Aucune annonce pour le moment.</p>'}
+        </div>
+
+        <aside class="f-side">
+          <div class="panel level-panel ${"lv" + lv.n}">
+            <span class="lv-badge">Niveau ${ROMAN[lv.n]}</span>
+            <h3 style="margin-top:.5rem">${esc(lv.name)}</h3>
+            <p class="meta">${info.points} / 100 points</p>
+            <div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${info.points}%"></div></div>
+            <p class="hint">${info.next ? `Encore ${info.toNext} point(s) avant le niveau ${ROMAN[info.next.n]} — ${esc(info.next.name)}.` : "Niveau maximal atteint."}</p>
+            <p>${esc(lv.intro)}</p>
+            <ul>${lv.criteria.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
+            <p style="margin-bottom:0"><a href="niveaux.html">Comprendre les niveaux</a></p>
+          </div>
+          <div class="panel">
+            <h3>Dirigeant</h3>
+            <p style="margin:0">${f.leaderPseudo ? esc(f.leaderPseudo) : '<span class="empty">Non désigné</span>'}</p>
+          </div>
+          <div class="panel">
+            <h3>Joueurs (${members.length})</h3>
+            ${members.length ? `<ul class="members">${members.map(m => `<li><img src="https://minotar.net/helm/${encodeURIComponent(m)}/32.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(m)}</span></li>`).join("")}</ul>` : '<p class="empty" style="padding:0">Liste non renseignée.</p>'}
+          </div>
+        </aside>
+      </div>`;
+
     const t = $("#toggle");
     if (t) t.onclick = async () => {
       t.disabled = true;
@@ -46,11 +112,6 @@ onReady(async (user) => {
         await render();
       } catch (e) { toast(authError(e), "error"); t.disabled = false; }
     };
-    const list = posts.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    $("#posts").innerHTML = list.length ? list.map(p => `
-      <article class="row"><h3>${esc(p.title)}</h3>
-      <p class="meta">${fmtDate(p.createdAt)} · ${esc(p.authorPseudo)}</p>
-      <p class="prewrap">${esc(p.content)}</p></article>`).join("") : '<p class="empty">Aucun communiqué pour le moment.</p>';
   }
   await render();
 });

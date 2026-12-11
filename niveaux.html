@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Niveaux des factions — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <p class="crumbs"><a href="factions.html">← Les factions</a></p>
+  <h1>Les niveaux des factions</h1>
+  <p class="lead">Chaque faction dispose d’un score de 0 à 100 points, attribué par l’administration de l’ONU. Ce score détermine son niveau et sa place au classement du serveur.</p>
+  <div id="levels"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { onReady, esc } from "./js/common.js";
+import { LEVELS, ROMAN } from "./js/levels.js";
+
+onReady(() => {
+  document.getElementById("levels").innerHTML = LEVELS.map(l => `
+    <section class="panel lv-card lv${l.n}">
+      <span class="lv-badge">Niveau ${ROMAN[l.n]}</span>
+      <h2 style="border:0;box-shadow:none;margin:.5rem 0 0;padding:0">${esc(l.name)}</h2>
+      <p class="lv-range">${l.min} à ${l.max} points</p>
+      <p>${esc(l.intro)}</p>
+      <ul>${l.criteria.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
+    </section>`).join("");
+});
+</script>
+</body></html>

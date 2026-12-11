@@ -4,14 +4,34 @@
 <header id="site-header"></header>
 <main class="container" id="main">
   <h1 class="page-title" id="title">Ma faction</h1>
+  <p class="meta"><a id="public-link" href="#">Voir la page publique</a></p>
 
-  <form id="desc-form" class="panel">
-    <label for="c-desc">Présentation de la faction</label>
+  <h2>Profil de la faction</h2>
+  <form id="profile-form" class="panel">
+    <label for="c-banner">Bannière (adresse d’une image)</label>
+    <input id="c-banner" name="banner" type="text" placeholder="https://…">
+    <p class="hint">Lien https vers une image hébergée ailleurs (Discord, Imgur…). Format large conseillé, par exemple 1200 × 300.</p>
+    <label for="c-desc">Description</label>
     <textarea id="c-desc" name="desc" maxlength="1500"></textarea>
-    <div class="actions"><button class="btn" type="submit">Enregistrer</button></div>
+    <label for="c-history">Histoire de la faction</label>
+    <textarea id="c-history" name="history" maxlength="19000" style="min-height:240px"></textarea>
+    <p class="hint">Séparez les paragraphes par une ligne vide. Une ligne qui commence par <code># </code> devient un titre, par <code>## </code> un sous-titre.</p>
+    <label for="c-members">Joueurs de la faction (un pseudo Minecraft par ligne)</label>
+    <textarea id="c-members" name="members" style="min-height:140px"></textarea>
+    <div class="actions"><button class="btn" type="submit">Enregistrer le profil</button></div>
   </form>
 
-  <h2>Publier un communiqué</h2>
+  <h2>Dernières conquêtes</h2>
+  <form id="conq-form" class="panel">
+    <label for="q-title">Titre</label>
+    <input id="q-title" name="title" type="text" required maxlength="120">
+    <label for="q-desc">Description</label>
+    <textarea id="q-desc" name="desc" required maxlength="2000"></textarea>
+    <div class="actions"><button class="btn" type="submit">Ajouter la conquête</button></div>
+  </form>
+  <div id="conquests" class="list"></div>
+
+  <h2>Publier une annonce</h2>
   <form id="post-form" class="panel">
     <label for="p-title">Titre</label>
     <input id="p-title" name="title" type="text" required maxlength="120">
@@ -19,32 +39,60 @@
     <textarea id="p-content" name="content" required maxlength="5000"></textarea>
     <div class="actions"><button class="btn" type="submit">Publier</button></div>
   </form>
-
-  <h2>Mes communiqués</h2>
+  <h2>Mes annonces</h2>
   <div id="posts" class="list"></div>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, collection, query, where, serverTimestamp } from "./js/firebase.js";
-import { onReady, guard, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+import { onReady, guard, qs, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+
+const byDate = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
 
 onReady(async (user, profile) => {
   if (!guard(user, profile, ["chef", "admin"])) return;
-  if (!profile.factionId) {
-    $("#main").innerHTML = '<div class="notice">Aucune faction n’est associée à votre compte. Une demande de création se fait depuis <a href="compte.html">Mon compte</a>.</div>';
+  const fid = profile.role === "admin" ? (qs("id") || profile.factionId) : profile.factionId;
+  if (!fid) {
+    $("#main").innerHTML = '<div class="notice">Aucune faction sélectionnée. ' +
+      (profile.role === "admin" ? 'Depuis <a href="admin.html">Administration</a>, ouvrez une faction avec « Gérer ».' : 'Une demande de création se fait depuis <a href="compte.html">Mon compte</a>.') + '</div>';
     return;
   }
-  const fid = profile.factionId;
   const fs = await getDoc(doc(db, "factions", fid));
-  if (!fs.exists()) { $("#main").innerHTML = '<div class="notice">Votre faction est introuvable.</div>'; return; }
+  if (!fs.exists()) { $("#main").innerHTML = '<div class="notice">Cette faction est introuvable.</div>'; return; }
   const faction = fs.data();
   $("#title").textContent = faction.name;
-  $("#c-desc").value = faction.description || "";
+  $("#public-link").href = "faction.html?id=" + fid;
+  const pf = $("#profile-form");
+  pf.banner.value = faction.bannerUrl || "";
+  pf.desc.value = faction.description || "";
+  pf.history.value = faction.history || "";
+  pf.members.value = (faction.members || []).join("\n");
 
-  $("#desc-form").addEventListener("submit", async (e) => {
+  pf.addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await updateDoc(doc(db, "factions", fid), { description: e.target.desc.value.trim() }); toast("Présentation enregistrée.", "ok"); }
-    catch (err) { toast(authError(err), "error"); }
+    const banner = pf.banner.value.trim();
+    if (banner && !/^https:\/\/\S+$/.test(banner)) return toast("L’adresse de la bannière doit commencer par https://", "error");
+    const members = [...new Set(pf.members.value.split("\n").map(s => s.trim()).filter(Boolean))];
+    if (members.length > 100) return toast("100 joueurs maximum.", "error");
+    if (members.some(m => m.length > 40)) return toast("Un pseudo dépasse 40 caractères.", "error");
+    try {
+      await updateDoc(doc(db, "factions", fid), {
+        bannerUrl: banner, description: pf.desc.value.trim(), history: pf.history.value.trim(), members
+      });
+      toast("Profil enregistré.", "ok");
+    } catch (err) { toast(authError(err), "error"); }
+  });
+
+  $("#conq-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await addDoc(collection(db, "conquests"), {
+        factionId: fid, factionName: faction.name, authorUid: user.uid,
+        title: f.title.value.trim(), description: f.desc.value.trim(), createdAt: serverTimestamp()
+      });
+      f.reset(); toast("Conquête ajoutée.", "ok"); await loadList("conquests", "#conquests", "Aucune conquête enregistrée.");
+    } catch (err) { toast(authError(err), "error"); }
   });
 
   $("#post-form").addEventListener("submit", async (e) => {
@@ -55,24 +103,27 @@ onReady(async (user, profile) => {
         factionId: fid, factionName: faction.name, authorUid: user.uid, authorPseudo: profile.pseudo,
         title: f.title.value.trim(), content: f.content.value.trim(), createdAt: serverTimestamp()
       });
-      f.reset(); toast("Communiqué publié.", "ok"); await loadPosts();
+      f.reset(); toast("Annonce publiée.", "ok"); await loadList("posts", "#posts", "Aucune annonce publiée.");
     } catch (err) { toast(authError(err), "error"); }
   });
 
-  async function loadPosts() {
-    const s = await getDocs(query(collection(db, "posts"), where("factionId", "==", fid)));
-    const list = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    $("#posts").innerHTML = list.length ? list.map(p => `<article class="row"><h3>${esc(p.title)}</h3>
-      <p class="meta">${fmtDate(p.createdAt)}</p><p class="prewrap">${esc(p.content)}</p>
+  async function loadList(col, sel, emptyText) {
+    const s = await getDocs(query(collection(db, col), where("factionId", "==", fid)));
+    const list = s.docs.map(d => ({ id: d.id, ...d.data() })).sort(byDate);
+    $(sel).innerHTML = list.length ? list.map(p => `<article class="row"><h3>${esc(p.title)}</h3>
+      <p class="meta">${fmtDate(p.createdAt)}</p><p class="prewrap">${esc(p.description ?? p.content)}</p>
       <div class="actions"><button class="btn danger small" data-id="${p.id}">Supprimer</button></div></article>`).join("")
-      : '<p class="empty">Vous n’avez encore rien publié.</p>';
-    $("#posts").querySelectorAll("button").forEach(b => b.onclick = async () => {
-      if (!confirm("Supprimer ce communiqué ?")) return;
-      try { await deleteDoc(doc(db, "posts", b.dataset.id)); await loadPosts(); }
+      : `<p class="empty">${emptyText}</p>`;
+    $(sel).querySelectorAll("button").forEach(b => b.onclick = async () => {
+      if (!confirm("Supprimer cet élément ?")) return;
+      try { await deleteDoc(doc(db, col, b.dataset.id)); await loadList(col, sel, emptyText); }
       catch (err) { toast(authError(err), "error"); }
     });
   }
-  await loadPosts();
+  await Promise.all([
+    loadList("conquests", "#conquests", "Aucune conquête enregistrée."),
+    loadList("posts", "#posts", "Aucune annonce publiée.")
+  ]);
 });
 </script>
 </body></html>

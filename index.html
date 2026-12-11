@@ -18,7 +18,7 @@
   </section>
   <div class="two-col">
     <section><h2><span class="titre">Titre II</span>Dernières lois</h2><div id="latest-laws" class="list"></div></section>
-    <section><h2><span class="titre">Titre III</span>Communiqués</h2><div id="latest-posts" class="list"></div></section>
+    <section><h2><span class="titre">Titre III</span>Annonces</h2><div id="latest-posts" class="list"></div></section>
   </div>
 </main>
 <footer id="site-footer"></footer>
@@ -51,7 +51,7 @@ onReady(async () => {
       </div>`; }).join("");
 
   document.getElementById("latest-posts").innerHTML = ps.empty
-    ? '<p class="empty">Aucun communiqué pour le moment.</p>'
+    ? '<p class="empty">Aucune annonce pour le moment.</p>'
     : ps.docs.map(d => { const p = d.data(); return `
       <div class="row">
         <a href="faction.html?id=${esc(p.factionId)}"><h3>${esc(p.title)}</h3></a>

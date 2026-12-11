@@ -25,7 +25,7 @@
     <tbody id="users"></tbody>
   </table></div>
 
-  <h2>Modération des communiqués</h2>
+  <h2>Modération des annonces</h2>
   <div id="posts" class="list"></div>
 </main>
 <footer id="site-footer"></footer>
@@ -35,6 +35,7 @@ import {
   query, where, orderBy, limit, serverTimestamp, writeBatch
 } from "./js/firebase.js";
 import { onReady, guard, esc, linkify, fmtDate, toast, authError, ROLES, $ } from "./js/common.js";
+import { ROMAN, levelFor } from "./js/levels.js";
 
 let factions = [], requests = {};
 
@@ -47,7 +48,7 @@ onReady(async (user, profile) => {
     try {
       await addDoc(collection(db, "factions"), {
         name: f.name.value.trim(), description: f.desc.value.trim(),
-        leaderUid: null, leaderPseudo: null, createdAt: serverTimestamp()
+        leaderUid: null, leaderPseudo: null, points: 0, members: [], bannerUrl: "", history: "", createdAt: serverTimestamp()
       });
       f.reset(); toast("Faction créée.", "ok"); await loadAll();
     } catch (err) { toast(authError(err), "error"); }
@@ -72,9 +73,15 @@ onReady(async (user, profile) => {
           });
           toast("Fonction enregistrée.", "ok"); break;
         }
+        case "save-points": {
+          const v = Number(b.closest(".row").querySelector(".f-points").value);
+          if (!Number.isInteger(v) || v < 0 || v > 100) throw new Error("Les points doivent être un entier entre 0 et 100.");
+          await updateDoc(doc(db, "factions", id), { points: v });
+          toast("Points enregistrés.", "ok"); await loadAll(); break;
+        }
         case "del-faction": await deleteFaction(id); await loadAll(); break;
         case "del-post":
-          if (confirm("Supprimer ce communiqué ?")) { await deleteDoc(doc(db, "posts", id)); await loadAll(); }
+          if (confirm("Supprimer cette annonce ?")) { await deleteDoc(doc(db, "posts", id)); await loadAll(); }
           break;
       }
     } catch (err) { console.error(err); toast(authError(err), "error"); }
@@ -92,7 +99,7 @@ async function approve(id) {
   if (u.factionId) throw new Error("Cet utilisateur dirige déjà une faction.");
   const fref = doc(collection(db, "factions"));
   const batch = writeBatch(db);
-  batch.set(fref, { name: r.factionName, description: r.description || "", leaderUid: r.uid, leaderPseudo: u.pseudo, createdAt: serverTimestamp() });
+  batch.set(fref, { name: r.factionName, description: r.description || "", leaderUid: r.uid, leaderPseudo: u.pseudo, points: 0, members: [u.pseudo], bannerUrl: "", history: "", createdAt: serverTimestamp() });
   batch.update(doc(db, "factionRequests", id), { status: "approved", factionId: fref.id, reviewedAt: serverTimestamp() });
   batch.update(doc(db, "users", r.uid), { factionId: fref.id, ...(u.role === "joueur" ? { role: "chef" } : {}) });
   await batch.commit();
@@ -101,18 +108,18 @@ async function approve(id) {
 
 async function deleteFaction(fid) {
   const f = factions.find(x => x.id === fid);
-  if (!confirm("Supprimer la faction « " + f.name + " » avec ses communiqués et soutiens ?")) return;
-  const [posts, sups, members] = await Promise.all([
+  if (!confirm("Supprimer la faction « " + f.name + " » avec ses annonces, conquêtes et soutiens ?")) return;
+  const [posts, conqs, sups, members] = await Promise.all([
     getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
+    getDocs(query(collection(db, "conquests"), where("factionId", "==", fid))),
     getDocs(query(collection(db, "supporters"), where("factionId", "==", fid))),
     getDocs(query(collection(db, "users"), where("factionId", "==", fid)))
   ]);
-  const batch = writeBatch(db);
-  posts.forEach(d => batch.delete(d.ref));
-  sups.forEach(d => batch.delete(d.ref));
-  members.forEach(d => batch.update(d.ref, { factionId: null, ...(d.data().role === "chef" ? { role: "joueur" } : {}) }));
-  batch.delete(doc(db, "factions", fid));
-  await batch.commit();
+  const ops = [];
+  [...posts.docs, ...conqs.docs, ...sups.docs].forEach(d => ops.push(deleteDoc(d.ref)));
+  members.forEach(d => ops.push(updateDoc(d.ref, { factionId: null, ...(d.data().role === "chef" ? { role: "joueur" } : {}) })));
+  await Promise.all(ops);
+  await deleteDoc(doc(db, "factions", fid));
   toast("Faction supprimée.", "ok");
 }
 
@@ -138,11 +145,16 @@ async function loadAll() {
         <button class="btn danger small" data-action="reject" data-id="${r.id}">Refuser</button>
       </div></article>`).join("") : '<p class="empty">Aucune demande en attente.</p>';
 
-  $("#factions").innerHTML = factions.length ? factions.map(f => `<div class="row"><div class="actions">
+  $("#factions").innerHTML = factions.length ? factions.map(f => { const lv = levelFor(f.points); return `<div class="row">
       <h3><a href="faction.html?id=${f.id}">${esc(f.name)}</a></h3>
-      <span class="meta">${f.leaderPseudo ? "chef : " + esc(f.leaderPseudo) : "sans chef désigné"}</span>
-      <button class="btn danger small" data-action="del-faction" data-id="${f.id}">Supprimer</button></div></div>`).join("")
-    : '<p class="empty">Aucune faction.</p>';
+      <p class="meta">${f.leaderPseudo ? "chef : " + esc(f.leaderPseudo) : "sans chef désigné"} · Niveau ${ROMAN[lv.n]} — ${esc(lv.name)}</p>
+      <div class="actions">
+        <label style="margin:0" for="pts-${f.id}">Points</label>
+        <input id="pts-${f.id}" class="f-points" type="number" min="0" max="100" step="1" value="${Number(f.points) || 0}" style="width:90px">
+        <button class="btn small" data-action="save-points" data-id="${f.id}">Enregistrer</button>
+        <a class="btn secondary small" href="chef.html?id=${f.id}">Gérer</a>
+        <button class="btn danger small" data-action="del-faction" data-id="${f.id}">Supprimer</button>
+      </div></div>`; }).join("") : '<p class="empty">Aucune faction.</p>';
 
   const fOpts = '<option value="">—</option>' + factions.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
   const users = us.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"));
@@ -153,7 +165,7 @@ async function loadAll() {
       <td><select class="u-faction" aria-label="Faction de ${esc(u.pseudo)}">${fOpts.replace(`value="${u.factionId}"`, `value="${u.factionId}" selected`)}</select></td>
       <td><button class="btn small" data-action="save-user" data-id="${u.id}">Enregistrer</button></td></tr>`).join("");
 
-  $("#posts").innerHTML = ps.empty ? '<p class="empty">Aucun communiqué.</p>' : ps.docs.map(d => { const p = d.data(); return `<div class="row">
+  $("#posts").innerHTML = ps.empty ? '<p class="empty">Aucune annonce.</p>' : ps.docs.map(d => { const p = d.data(); return `<div class="row">
       <h3>${esc(p.title)}</h3><p class="meta">${esc(p.factionName)} · ${esc(p.authorPseudo)} · ${fmtDate(p.createdAt)}</p>
       <div class="actions"><button class="btn danger small" data-action="del-post" data-id="${d.id}">Supprimer</button></div></div>`; }).join("");
 }

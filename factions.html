@@ -4,25 +4,35 @@
 <header id="site-header"></header>
 <main class="container" id="main">
   <h1 class="page-title">Les factions</h1>
-  <p class="lead">Toutes les factions reconnues par l’ONU. Créez un compte pour apporter votre soutien à l’une d’elles.</p>
+  <p class="lead">Classement des factions reconnues par l’ONU, selon leur niveau et leur score. Créez un compte pour soutenir celle de votre choix. <a href="niveaux.html">Comprendre les niveaux</a></p>
   <div id="factions" class="grid"></div>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, collection, getDocs } from "./js/firebase.js";
 import { onReady, esc } from "./js/common.js";
+import { ROMAN, levelFor } from "./js/levels.js";
+
+const safeUrl = (u) => (/^https:\/\/\S+$/.test(u || "") ? u : "");
 
 onReady(async () => {
   const [fs, ss] = await Promise.all([getDocs(collection(db, "factions")), getDocs(collection(db, "supporters"))]);
   const count = {};
   ss.forEach(d => { const f = d.data().factionId; count[f] = (count[f] || 0) + 1; });
-  const list = fs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
-  document.getElementById("factions").innerHTML = list.length ? list.map(f => `
-    <a class="card" href="faction.html?id=${f.id}">
-      <h3>${esc(f.name)}</h3>
-      <p>${esc((f.description || "").slice(0, 140))}</p>
-      <p class="meta">${count[f.id] || 0} soutien(s)${f.leaderPseudo ? " · dirigée par " + esc(f.leaderPseudo) : ""}</p>
-    </a>`).join("") : '<p class="empty">Aucune faction reconnue pour le moment.</p>';
+  const list = fs.docs.map(d => ({ id: d.id, ...d.data(), points: Number(d.data().points) || 0 }))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "fr"));
+  document.getElementById("factions").innerHTML = list.length ? list.map(f => {
+    const rank = 1 + list.filter(x => x.points > f.points).length;
+    const lv = levelFor(f.points);
+    const banner = safeUrl(f.bannerUrl);
+    return `<a class="card" href="faction.html?id=${f.id}">
+      ${banner ? `<div class="f-card-banner"><img src="${esc(banner)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>` : ""}
+      <span class="rank">#${rank}</span> <span class="lv-badge lv${lv.n}" style="font-size:.85rem">Niv. ${ROMAN[lv.n]} · ${esc(lv.name)}</span>
+      <h3 style="margin-top:.5rem">${esc(f.name)}</h3>
+      <p>${esc((f.description || "").slice(0, 120))}</p>
+      <p class="meta">${f.points} pts · ${(f.members || []).length} joueur(s) · ${count[f.id] || 0} soutien(s)</p>
+    </a>`;
+  }).join("") : '<p class="empty">Aucune faction reconnue pour le moment.</p>';
 });
 </script>
 </body></html>
