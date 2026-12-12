@@ -14,6 +14,8 @@ export const ROLES = {
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const qs = (n) => new URLSearchParams(location.search).get(n);
+export const safeImg = (u) =>
+  (/^https:\/\/\S+$/.test(u || "") || /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u || "")) ? u : "";
 export const safeName = (n) => n.replace(/[^\w.\-]/g, "_");
 
 export const esc = (v) =>
@@ -136,7 +138,8 @@ function renderChrome(user, profile) {
        <button type="button" id="lois-btn" class="nav-btn${["lois.html", "livre.html", "loi.html"].includes(here) ? " current" : ""}" aria-haspopup="true" aria-expanded="false">Lois ▾</button>
        <div class="menu hidden" id="lois-menu"></div>
      </div>`,
-    link("factions.html", "Factions", ["factions.html", "faction.html"])
+    link("factions.html", "Factions", ["factions.html", "faction.html"]),
+    link("joueurs.html", "Joueurs", ["joueurs.html", "profil.html"])
   ];
   if (role === "chef") nav.push(link("chef.html", "Ma faction"));
   if (role === "juge" || role === "admin") nav.push(link("juge.html", "Espace judiciaire"));

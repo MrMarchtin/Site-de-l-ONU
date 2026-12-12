@@ -4,7 +4,33 @@
 <header id="site-header"></header>
 <main class="container" id="main">
   <h1 class="page-title">Mon compte</h1>
-  <div id="profile" class="panel"></div>
+  <div id="account" class="panel"></div>
+
+  <h2 id="profil">Mon profil public</h2>
+  <form id="profile-form" class="panel">
+    <label>Bannière</label>
+    <div class="pe-banner" id="pe-banner"></div>
+    <div class="actions">
+      <label class="btn secondary small file-btn">Importer une image<input type="file" id="banner-file" accept="image/*" hidden></label>
+      <button type="button" class="btn secondary small" id="banner-clear">Retirer l’image importée</button>
+    </div>
+    <label for="banner-url">… ou adresse d’une image (https)</label>
+    <input id="banner-url" name="bannerurl" type="text" placeholder="https://…">
+    <p class="hint">L’image importée est recadrée au format large (4:1) et compressée automatiquement.</p>
+
+    <label>Photo de profil</label>
+    <div class="pe-row">
+      <div class="pe-avatar" id="pe-avatar"></div>
+      <div class="actions" style="margin:0">
+        <label class="btn secondary small file-btn">Importer une image<input type="file" id="avatar-file" accept="image/*" hidden></label>
+        <button type="button" class="btn secondary small" id="avatar-clear">Utiliser ma tête Minecraft</button>
+      </div>
+    </div>
+
+    <label for="bio">Biographie</label>
+    <textarea id="bio" name="bio" maxlength="1000" placeholder="Présentez-vous en quelques lignes…"></textarea>
+    <div class="actions"><button class="btn" type="submit">Enregistrer le profil</button><a class="btn secondary" id="profile-link" href="#">Voir mon profil public</a></div>
+  </form>
 
   <h2>Factions que je soutiens</h2>
   <div id="subs" class="list"></div>
@@ -24,17 +50,68 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, collection, getDocs, deleteDoc, doc, query, where } from "./js/firebase.js";
+import { db, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, query, where, serverTimestamp } from "./js/firebase.js";
 import { onReady, guard, esc, fmtDate, toast, authError, submitFactionRequest, ROLES, $ } from "./js/common.js";
+import { wireImageInput, IMG } from "./js/images.js";
 
 const STATUS = { pending: ["En attente", ""], approved: ["Acceptée", "ok"], rejected: ["Refusée", "bad"] };
+const safeUrl = (u) => (/^https:\/\/\S+$/.test(u || "") ? u : "");
 
 onReady(async (user, profile) => {
   if (!guard(user, profile)) return;
 
-  $("#profile").innerHTML = `<p><strong>${esc(profile.pseudo)}</strong><br><span class="meta">${esc(profile.email)}</span></p>
+  $("#account").innerHTML = `<p><strong>${esc(profile.pseudo)}</strong><br><span class="meta">${esc(profile.email)}</span></p>
     <p><span class="badge">${esc(ROLES[profile.role] || profile.role)}</span></p>`;
+  $("#profile-link").href = "profil.html?id=" + user.uid;
 
+  // ----- Profil public -----
+  const pref = doc(db, "profiles", user.uid);
+  const psnap = await getDoc(pref);
+  let exists = psnap.exists();
+  let pdata = exists ? psnap.data() : {};
+  let avatarData, bannerData;               // undefined = inchangé, "" = retiré
+  const form = $("#profile-form");
+  form.bio.value = pdata.bio || "";
+  form.bannerurl.value = pdata.bannerUrl || "";
+
+  function preview() {
+    const av = avatarData !== undefined ? avatarData : (pdata.avatarImg || "");
+    const bn = bannerData !== undefined ? bannerData : (pdata.bannerImg || "");
+    const url = bn || safeUrl(form.bannerurl.value.trim());
+    $("#pe-avatar").innerHTML = `<span>${esc(profile.pseudo.slice(0, 1).toUpperCase())}</span>` +
+      (av ? `<img src="${esc(av)}" alt="">` : `<img class="mc" src="https://minotar.net/helm/${encodeURIComponent(profile.pseudo)}/128.png" alt="" onerror="this.remove()">`);
+    $("#pe-banner").innerHTML = url ? `<img src="${esc(url)}" alt="" onerror="this.remove()">` : "";
+  }
+  preview();
+  wireImageInput($("#avatar-file"), IMG.avatar, (d) => { avatarData = d; preview(); });
+  wireImageInput($("#banner-file"), IMG.banner, (d) => { bannerData = d; preview(); });
+  $("#avatar-clear").onclick = () => { avatarData = ""; preview(); };
+  $("#banner-clear").onclick = () => { bannerData = ""; preview(); };
+  form.bannerurl.addEventListener("input", preview);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const bannerUrl = form.bannerurl.value.trim();
+    if (bannerUrl && !/^https:\/\/\S+$/.test(bannerUrl)) return toast("L’adresse de la bannière doit commencer par https://", "error");
+    const patch = { bio: form.bio.value.trim(), bannerUrl, updatedAt: serverTimestamp() };
+    if (avatarData !== undefined) patch.avatarImg = avatarData;
+    if (bannerData !== undefined) patch.bannerImg = bannerData;
+    const btn = form.querySelector("button[type=submit]"); btn.disabled = true;
+    try {
+      if (exists) await updateDoc(pref, patch);
+      else {
+        await setDoc(pref, { pseudo: profile.pseudo, role: "joueur", badges: [], factionId: null, factionName: null, ...patch });
+        exists = true;
+      }
+      const { updatedAt, ...kept } = patch;
+      pdata = { ...pdata, ...kept };
+      avatarData = bannerData = undefined;
+      toast("Profil enregistré.", "ok");
+    } catch (err) { toast(authError(err), "error"); }
+    btn.disabled = false;
+  });
+
+  // ----- Soutiens -----
   async function loadSubs() {
     const s = await getDocs(query(collection(db, "supporters"), where("uid", "==", user.uid)));
     $("#subs").innerHTML = s.empty ? '<p class="empty">Vous ne soutenez aucune faction. <a href="factions.html">Voir les factions</a></p>'
@@ -47,6 +124,7 @@ onReady(async (user, profile) => {
     });
   }
 
+  // ----- Demandes de faction -----
   async function loadRequests() {
     const r = await getDocs(query(collection(db, "factionRequests"), where("uid", "==", user.uid)));
     const list = r.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));

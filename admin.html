@@ -25,22 +25,49 @@
     <tbody id="users"></tbody>
   </table></div>
 
+  <h2>Badges</h2>
+  <div class="panel">
+    <h3>Distinctions d’un joueur</h3>
+    <label for="bd-user">Joueur</label>
+    <select id="bd-user"></select>
+    <div id="bd-user-badges" class="check-grid"></div>
+    <div class="actions"><button class="btn small" data-action="save-user-badges">Enregistrer</button></div>
+  </div>
+  <div class="panel">
+    <h3>Distinctions d’une faction</h3>
+    <label for="bd-faction">Faction</label>
+    <select id="bd-faction"></select>
+    <div id="bd-faction-badges" class="check-grid"></div>
+    <div class="actions"><button class="btn small" data-action="save-faction-badges">Enregistrer</button></div>
+  </div>
+  <p class="hint">Les autres badges se débloquent automatiquement selon l’activité du joueur ou de la faction.</p>
+
+  <h2>Profils publics</h2>
+  <div class="panel">
+    <p style="margin-top:0">Recopie le pseudo, le rôle et la faction de chaque compte dans son profil public. À utiliser après l’installation de cette fonction, ou si un profil semble désynchronisé.</p>
+    <div class="actions"><button class="btn secondary" data-action="sync-profiles">Synchroniser les profils</button></div>
+  </div>
+
   <h2>Modération des annonces</h2>
   <div id="posts" class="list"></div>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
 import {
-  db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
+  db, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
   query, where, orderBy, limit, serverTimestamp, writeBatch
 } from "./js/firebase.js";
 import { onReady, guard, esc, linkify, fmtDate, toast, authError, ROLES, $ } from "./js/common.js";
 import { ROMAN, levelFor } from "./js/levels.js";
+import { PLAYER_SPECIAL, FACTION_SPECIAL } from "./js/badges.js";
 
-let factions = [], requests = {};
+let factions = [], requests = {}, usersById = {}, profilesById = {};
 
 onReady(async (user, profile) => {
   if (!guard(user, profile, ["admin"])) return;
+
+  $("#bd-user").addEventListener("change", renderUserBadges);
+  $("#bd-faction").addEventListener("change", renderFactionBadges);
 
   $("#faction-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -67,11 +94,37 @@ onReady(async (user, profile) => {
           toast("Demande refusée.", "ok"); await loadAll(); break;
         case "save-user": {
           const row = b.closest("tr");
-          await updateDoc(doc(db, "users", id), {
-            role: row.querySelector(".u-role").value,
-            factionId: row.querySelector(".u-faction").value || null
-          });
+          const role = row.querySelector(".u-role").value;
+          const factionId = row.querySelector(".u-faction").value || null;
+          await updateDoc(doc(db, "users", id), { role, factionId });
+          await mirrorProfile(id, usersById[id].pseudo, role, factionId, factionName(factionId));
+          usersById[id] = { ...usersById[id], role, factionId };
           toast("Fonction enregistrée.", "ok"); break;
+        }
+        case "save-user-badges": {
+          const uid = $("#bd-user").value;
+          if (!uid) throw new Error("Aucun joueur sélectionné.");
+          const u = usersById[uid];
+          const ids = [...document.querySelectorAll("#bd-user-badges input:checked")].map(i => i.value);
+          await setDoc(doc(db, "profiles", uid), { pseudo: u.pseudo, role: u.role, factionId: u.factionId || null, factionName: factionName(u.factionId), badges: ids }, { merge: true });
+          profilesById[uid] = { ...(profilesById[uid] || {}), badges: ids };
+          toast("Distinctions enregistrées.", "ok"); break;
+        }
+        case "save-faction-badges": {
+          const fid = $("#bd-faction").value;
+          if (!fid) throw new Error("Aucune faction sélectionnée.");
+          const ids = [...document.querySelectorAll("#bd-faction-badges input:checked")].map(i => i.value);
+          await updateDoc(doc(db, "factions", fid), { badges: ids });
+          factions.find(x => x.id === fid).badges = ids;
+          toast("Distinctions enregistrées.", "ok"); break;
+        }
+        case "sync-profiles": {
+          let n = 0;
+          for (const u of Object.values(usersById)) {
+            await mirrorProfile(u.id, u.pseudo, u.role, u.factionId || null, factionName(u.factionId));
+            n++;
+          }
+          toast(n + " profil(s) synchronisé(s).", "ok"); break;
         }
         case "save-points": {
           const v = Number(b.closest(".row").querySelector(".f-points").value);
@@ -91,6 +144,25 @@ onReady(async (user, profile) => {
   await loadAll();
 });
 
+const factionName = (fid) => (fid ? (factions.find(x => x.id === fid) || {}).name || null : null);
+
+async function mirrorProfile(uid, pseudo, role, factionId, factionName) {
+  await setDoc(doc(db, "profiles", uid), { pseudo, role, factionId: factionId || null, factionName: factionName || null }, { merge: true });
+}
+
+function checkboxes(list, granted) {
+  return list.map(b => `<label class="inline"><input type="checkbox" value="${b.id}" ${granted.includes(b.id) ? "checked" : ""}> ${b.icon} ${esc(b.name)}</label>`).join("");
+}
+function renderUserBadges() {
+  const uid = $("#bd-user").value;
+  $("#bd-user-badges").innerHTML = uid ? checkboxes(PLAYER_SPECIAL, (profilesById[uid] || {}).badges || []) : "";
+}
+function renderFactionBadges() {
+  const fid = $("#bd-faction").value;
+  const f = factions.find(x => x.id === fid);
+  $("#bd-faction-badges").innerHTML = f ? checkboxes(FACTION_SPECIAL, f.badges || []) : "";
+}
+
 async function approve(id) {
   const r = requests[id];
   const uSnap = await getDoc(doc(db, "users", r.uid));
@@ -103,6 +175,7 @@ async function approve(id) {
   batch.update(doc(db, "factionRequests", id), { status: "approved", factionId: fref.id, reviewedAt: serverTimestamp() });
   batch.update(doc(db, "users", r.uid), { factionId: fref.id, ...(u.role === "joueur" ? { role: "chef" } : {}) });
   await batch.commit();
+  await mirrorProfile(r.uid, u.pseudo, u.role === "joueur" ? "chef" : u.role, fref.id, r.factionName);
   toast("Faction créée, le demandeur en est le chef.", "ok");
 }
 
@@ -117,7 +190,11 @@ async function deleteFaction(fid) {
   ]);
   const ops = [];
   [...posts.docs, ...conqs.docs, ...sups.docs].forEach(d => ops.push(deleteDoc(d.ref)));
-  members.forEach(d => ops.push(updateDoc(d.ref, { factionId: null, ...(d.data().role === "chef" ? { role: "joueur" } : {}) })));
+  members.forEach(d => {
+    const role = d.data().role === "chef" ? "joueur" : d.data().role;
+    ops.push(updateDoc(d.ref, { factionId: null, role }));
+    ops.push(mirrorProfile(d.id, d.data().pseudo, role, null, null));
+  });
   await Promise.all(ops);
   await deleteDoc(doc(db, "factions", fid));
   toast("Faction supprimée.", "ok");
@@ -164,6 +241,16 @@ async function loadAll() {
         `<option value="${k}" ${u.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
       <td><select class="u-faction" aria-label="Faction de ${esc(u.pseudo)}">${fOpts.replace(`value="${u.factionId}"`, `value="${u.factionId}" selected`)}</select></td>
       <td><button class="btn small" data-action="save-user" data-id="${u.id}">Enregistrer</button></td></tr>`).join("");
+
+  usersById = Object.fromEntries(users.map(u => [u.id, u]));
+  const profSnap = await getDocs(collection(db, "profiles"));
+  profilesById = Object.fromEntries(profSnap.docs.map(d => [d.id, d.data()]));
+  const keepU = $("#bd-user").value, keepF = $("#bd-faction").value;
+  $("#bd-user").innerHTML = users.map(u => `<option value="${u.id}">${esc(u.pseudo)}</option>`).join("");
+  $("#bd-faction").innerHTML = factions.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
+  if (keepU) $("#bd-user").value = keepU;
+  if (keepF) $("#bd-faction").value = keepF;
+  renderUserBadges(); renderFactionBadges();
 
   $("#posts").innerHTML = ps.empty ? '<p class="empty">Aucune annonce.</p>' : ps.docs.map(d => { const p = d.data(); return `<div class="row">
       <h3>${esc(p.title)}</h3><p class="meta">${esc(p.factionName)} · ${esc(p.authorPseudo)} · ${fmtDate(p.createdAt)}</p>

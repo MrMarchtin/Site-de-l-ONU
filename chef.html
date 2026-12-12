@@ -8,9 +8,25 @@
 
   <h2>Profil de la faction</h2>
   <form id="profile-form" class="panel">
-    <label for="c-banner">Bannière (adresse d’une image)</label>
+    <label>Bannière</label>
+    <div class="pe-banner" id="pe-banner"></div>
+    <div class="actions">
+      <label class="btn secondary small file-btn">Importer une image<input type="file" id="banner-file" accept="image/*" hidden></label>
+      <button type="button" class="btn secondary small" id="banner-clear">Retirer l’image importée</button>
+    </div>
+    <label for="c-banner">… ou adresse d’une image (https)</label>
     <input id="c-banner" name="banner" type="text" placeholder="https://…">
-    <p class="hint">Lien https vers une image hébergée ailleurs (Discord, Imgur…). Format large conseillé, par exemple 1200 × 300.</p>
+    <p class="hint">L’image importée est recadrée au format large (4:1) et compressée automatiquement.</p>
+
+    <label>Logo de la faction</label>
+    <div class="pe-row">
+      <div class="pe-avatar square" id="pe-logo"></div>
+      <div class="actions" style="margin:0">
+        <label class="btn secondary small file-btn">Importer un logo<input type="file" id="logo-file" accept="image/*" hidden></label>
+        <button type="button" class="btn secondary small" id="logo-clear">Retirer le logo</button>
+      </div>
+    </div>
+
     <label for="c-desc">Description</label>
     <textarea id="c-desc" name="desc" maxlength="1500"></textarea>
     <label for="c-history">Histoire de la faction</label>
@@ -45,7 +61,8 @@
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, collection, query, where, serverTimestamp } from "./js/firebase.js";
-import { onReady, guard, qs, esc, fmtDate, toast, authError, $ } from "./js/common.js";
+import { onReady, guard, qs, esc, fmtDate, toast, authError, safeImg, $ } from "./js/common.js";
+import { wireImageInput, IMG } from "./js/images.js";
 
 const byDate = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
 
@@ -64,6 +81,18 @@ onReady(async (user, profile) => {
   $("#public-link").href = "faction.html?id=" + fid;
   const pf = $("#profile-form");
   pf.banner.value = faction.bannerUrl || "";
+  let bannerImg = faction.bannerImg || "", logoImg = faction.logoImg || "";
+  function preview() {
+    const url = bannerImg || safeImg(pf.banner.value.trim());
+    $("#pe-banner").innerHTML = url ? `<img src="${esc(url)}" alt="" onerror="this.remove()">` : "";
+    $("#pe-logo").innerHTML = `<span>${esc((faction.name || "?").slice(0, 1).toUpperCase())}</span>` + (logoImg ? `<img src="${esc(logoImg)}" alt="">` : "");
+  }
+  preview();
+  wireImageInput($("#banner-file"), IMG.factionBanner, (d) => { bannerImg = d; preview(); });
+  wireImageInput($("#logo-file"), IMG.logo, (d) => { logoImg = d; preview(); });
+  $("#banner-clear").onclick = () => { bannerImg = ""; preview(); };
+  $("#logo-clear").onclick = () => { logoImg = ""; preview(); };
+  pf.banner.addEventListener("input", preview);
   pf.desc.value = faction.description || "";
   pf.history.value = faction.history || "";
   pf.members.value = (faction.members || []).join("\n");
@@ -77,7 +106,7 @@ onReady(async (user, profile) => {
     if (members.some(m => m.length > 40)) return toast("Un pseudo dépasse 40 caractères.", "error");
     try {
       await updateDoc(doc(db, "factions", fid), {
-        bannerUrl: banner, description: pf.desc.value.trim(), history: pf.history.value.trim(), members
+        bannerUrl: banner, bannerImg, logoImg, description: pf.desc.value.trim(), history: pf.history.value.trim(), members
       });
       toast("Profil enregistré.", "ok");
     } catch (err) { toast(authError(err), "error"); }

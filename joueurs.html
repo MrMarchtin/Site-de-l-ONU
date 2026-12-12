@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Joueurs — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Les joueurs</h1>
+  <p class="lead">Les citoyens inscrits sur le site. Cliquez sur un joueur pour voir son profil, ses badges et les factions qu’il soutient.</p>
+  <input id="search" type="text" placeholder="Rechercher un pseudo…" aria-label="Rechercher un joueur" style="max-width:360px;margin:.6rem 0 1.2rem">
+  <div id="players" class="grid"></div>
+  <p class="hint" id="note"></p>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
+import { onReady, esc, safeImg, $ } from "./js/common.js";
+import { roleBadgeHtml } from "./js/badges.js";
+
+const LIMIT = 60;
+onReady(async () => {
+  const snap = await getDocs(query(collection(db, "profiles"), orderBy("pseudo"), limit(LIMIT)));
+  const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  function render() {
+    const q = $("#search").value.trim().toLowerCase();
+    const shown = list.filter(p => (p.pseudo || "").toLowerCase().includes(q));
+    $("#players").innerHTML = shown.length ? shown.map(p => {
+      const av = safeImg(p.avatarImg);
+      return `<a class="card dir-card" href="profil.html?id=${p.id}">
+        <span class="dir-avatar"><span>${esc((p.pseudo || "?").slice(0, 1).toUpperCase())}</span>${av
+          ? `<img src="${esc(av)}" alt="">`
+          : `<img class="mc" src="https://minotar.net/helm/${encodeURIComponent(p.pseudo || "")}/64.png" alt="" loading="lazy" onerror="this.remove()">`}</span>
+        <span class="dir-info"><strong>${esc(p.pseudo)}</strong>${roleBadgeHtml(p.role)}${p.factionName ? `<span class="meta">${esc(p.factionName)}</span>` : ""}</span>
+      </a>`;
+    }).join("") : '<p class="empty">Aucun joueur trouvé.</p>';
+    $("#note").textContent = list.length >= LIMIT ? `Les ${LIMIT} premiers profils par ordre alphabétique sont affichés.` : "";
+  }
+  $("#search").addEventListener("input", render);
+  render();
+});
+</script>
+</body></html>

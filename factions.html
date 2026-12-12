@@ -10,10 +10,9 @@
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, collection, getDocs } from "./js/firebase.js";
-import { onReady, esc } from "./js/common.js";
+import { onReady, esc, safeImg } from "./js/common.js";
 import { ROMAN, levelFor } from "./js/levels.js";
 
-const safeUrl = (u) => (/^https:\/\/\S+$/.test(u || "") ? u : "");
 
 onReady(async () => {
   const [fs, ss] = await Promise.all([getDocs(collection(db, "factions")), getDocs(collection(db, "supporters"))]);
@@ -24,7 +23,8 @@ onReady(async () => {
   const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
   document.getElementById("factions").innerHTML = list.length ? list.map(f => {
     const lv = levelFor(f.points);
-    const banner = safeUrl(f.bannerUrl);
+    const banner = safeImg(f.bannerImg) || safeImg(f.bannerUrl);
+    const logo = safeImg(f.logoImg);
     const players = (f.members || []).length;
     const supporters = count[f.id] || 0;
     return `<a class="faction-card lv${lv.n}" href="faction.html?id=${f.id}">
@@ -34,7 +34,7 @@ onReady(async () => {
         <span class="lv-badge fc-level">Niveau ${ROMAN[lv.n]} · ${esc(lv.name)}</span>
       </div>
       <div class="fc-body">
-        <h3>${esc(f.name)}</h3>
+        <div class="fc-title">${logo ? `<img class="fc-logo" src="${esc(logo)}" alt="">` : ""}<h3>${esc(f.name)}</h3></div>
         <div class="fc-stats">
           <div><strong>${players}</strong><span>${players > 1 ? "joueurs" : "joueur"}</span></div>
           <div><strong>${supporters}</strong><span>${supporters > 1 ? "soutiens" : "soutien"}</span></div>

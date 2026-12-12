@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Profil — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <div id="profile"></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, doc, getDoc, getDocs, collection, query, where } from "./js/firebase.js";
+import { onReady, qs, esc, $ } from "./js/common.js";
+import { PLAYER_AUTO, PLAYER_SPECIAL, resolveBadges, badgeGridHtml, roleBadgeHtml } from "./js/badges.js";
+
+const uid = qs("id");
+const safeUrl = (u) => (/^https:\/\/\S+$/.test(u || "") ? u : "");
+
+onReady(async (user, me) => {
+  if (!uid) { $("#profile").innerHTML = '<div class="notice">Profil introuvable.</div>'; return; }
+  const [ps, sups] = await Promise.all([
+    getDoc(doc(db, "profiles", uid)),
+    getDocs(query(collection(db, "supporters"), where("uid", "==", uid)))
+  ]);
+  const isMe = !!user && user.uid === uid;
+  let p = ps.exists() ? ps.data() : null;
+  if (!p && isMe && me) p = { pseudo: me.pseudo, role: me.role, bio: "", badges: [], factionId: me.factionId || null };
+  if (!p) { $("#profile").innerHTML = '<div class="notice">Ce profil n’existe pas.</div>'; return; }
+
+  document.title = p.pseudo + " — ONU";
+  const banner = p.bannerImg || safeUrl(p.bannerUrl);
+  const initial = esc((p.pseudo || "?").slice(0, 1).toUpperCase());
+  const avatar = p.avatarImg
+    ? `<img src="${esc(p.avatarImg)}" alt="">`
+    : `<img class="mc" src="https://minotar.net/helm/${encodeURIComponent(p.pseudo)}/128.png" alt="" onerror="this.remove()">`;
+  const supports = sups.docs.map(d => d.data()).sort((a, b) => a.factionName.localeCompare(b.factionName, "fr"));
+  const badges = resolveBadges(PLAYER_AUTO, PLAYER_SPECIAL, {
+    supports: supports.length, bioLen: (p.bio || "").trim().length, hasImage: !!(p.avatarImg || p.bannerImg || p.bannerUrl)
+  }, p.badges || []);
+  const unlocked = badges.filter(b => b.unlocked).length;
+
+  $("#profile").innerHTML = `
+    <div class="p-banner">${banner ? `<img src="${esc(banner)}" alt="" onerror="this.remove()">` : ""}</div>
+    <div class="p-card">
+      <div class="p-head">
+        <div class="p-avatar"><span>${initial}</span>${avatar}</div>
+        <div class="p-name">
+          <h1>${esc(p.pseudo)}</h1>
+          <div class="p-tags">${roleBadgeHtml(p.role)}
+            ${p.factionId && p.factionName ? `<a class="role-pill" style="--bc:#b983ff;text-decoration:none" href="faction.html?id=${esc(p.factionId)}">🏴 ${esc(p.factionName)}</a>` : ""}</div>
+        </div>
+      </div>
+      ${p.bio ? `<p class="p-bio prewrap">${esc(p.bio)}</p>` : `<p class="p-bio empty">${isMe ? "Vous n’avez pas encore écrit de biographie." : "Ce joueur n’a pas encore écrit de biographie."}</p>`}
+      ${isMe ? `<div class="actions"><a class="btn" href="compte.html#profil">Modifier mon profil</a><a class="btn secondary" href="compte.html">Mon compte</a></div>` : ""}
+    </div>
+
+    <h2>Badges <span class="meta" style="font-family:inherit;font-weight:400">${unlocked} / ${badges.length} débloqués</span></h2>
+    ${badgeGridHtml(badges)}
+
+    <h2>Factions soutenues</h2>
+    ${supports.length ? `<div class="faction-list">${supports.map(s => `<a href="faction.html?id=${esc(s.factionId)}">${esc(s.factionName)}</a>`).join("")}</div>` : '<p class="empty">Aucune faction soutenue pour le moment.</p>'}`;
+});
+</script>
+</body></html>
