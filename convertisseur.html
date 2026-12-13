@@ -2,23 +2,23 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Convertisseur de lois — ONU</title>
 <style>
-:root { --bg:#0a0812; --panel:rgba(27,20,46,.7); --border:rgba(185,131,255,.2); --border2:rgba(185,131,255,.45); --ink:#ece6f7; --muted:#a79bc2; --purple:#b983ff; --ok:#5fd08a; --warn:#f2c14e; }
+:root { --bg:#07111f; --panel:rgba(15,29,50,.7); --border:rgba(125,180,255,.2); --border2:rgba(125,180,255,.45); --ink:#e6eef9; --muted:#93a8c5; --purple:#7db4ff; --ok:#34d399; --warn:#f2c14e; }
 * { box-sizing: border-box; }
 body { margin:0; color:var(--ink); font:16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; min-height:100vh;
-  background: radial-gradient(ellipse 80% 40% at 50% -10%, #2b1560, rgba(43,21,96,0) 70%), linear-gradient(#0d0a17, var(--bg)); background-attachment: fixed; }
+  background: radial-gradient(ellipse 80% 40% at 50% -10%, #0f3a78, rgba(15,58,120,0) 70%), linear-gradient(#0a1626, var(--bg)); background-attachment: fixed; }
 main { max-width: 900px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin: 0 0 .4rem; color:#fff; letter-spacing:-.02em; }
 h2 { font-size: 1.15rem; margin: 0 0 .6rem; color:#fff; }
-.lead { color:#c9bde0; margin:0 0 1.4rem; }
+.lead { color:#b7c9e2; margin:0 0 1.4rem; }
 .panel { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:1.1rem 1.3rem 1.3rem; margin:1rem 0; }
-label { display:block; font-weight:500; margin:.8rem 0 .25rem; font-size:.92rem; color:#d9cdee; }
+label { display:block; font-weight:500; margin:.8rem 0 .25rem; font-size:.92rem; color:#cfdcf0; }
 label.inline { display:flex; gap:.5rem; align-items:center; }
-input[type=text], input[type=number], select, textarea { width:100%; padding:.6rem .8rem; border:1px solid var(--border2); border-radius:10px; font:inherit; background:rgba(8,5,16,.75); color:#f4efff; }
+input[type=text], input[type=number], select, textarea { width:100%; padding:.6rem .8rem; border:1px solid var(--border2); border-radius:10px; font:inherit; background:rgba(5,11,22,.75); color:#f3f8ff; }
 textarea { min-height: 220px; resize: vertical; font-family: Consolas, monospace; font-size:.88rem; }
-input:focus, select:focus, textarea:focus { outline:none; border-color:var(--purple); box-shadow:0 0 0 3px rgba(185,131,255,.22); }
-select option { background:#140e24; }
+input:focus, select:focus, textarea:focus { outline:none; border-color:var(--purple); box-shadow:0 0 0 3px rgba(125,180,255,.22); }
+select option { background:#0e1a2e; }
 .row { display:grid; grid-template-columns: 90px 1fr; gap:.8rem; }
-.btn { font:600 .95rem/1.2 inherit; font-family:inherit; color:#fff; background:linear-gradient(135deg,#9a4dff,#6d28d9); border:0; padding:.6rem 1.2rem; border-radius:999px; cursor:pointer; box-shadow:0 4px 16px rgba(109,40,217,.4); }
+.btn { font:600 .95rem/1.2 inherit; font-family:inherit; color:#fff; background:linear-gradient(135deg,#3b82f6,#1d4ed8); border:0; padding:.6rem 1.2rem; border-radius:999px; cursor:pointer; box-shadow:0 4px 16px rgba(29,78,216,.4); }
 .btn:hover { filter:brightness(1.1); }
 .btn.secondary { background:rgba(255,255,255,.08); box-shadow:inset 0 0 0 1px var(--border2); }
 .btn[disabled] { opacity:.45; cursor:not-allowed; }
@@ -27,12 +27,12 @@ select option { background:#140e24; }
 .warn { border-left:3px solid var(--warn); background:rgba(242,193,78,.08); padding:.6rem .9rem; border-radius:8px; margin:.5rem 0; font-size:.92rem; }
 table { width:100%; border-collapse:collapse; font-size:.92rem; margin-top:.5rem; }
 th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--border); }
-th { color:#fff; background:rgba(139,61,240,.2); }
-.tag { display:inline-block; padding:.05rem .6rem; border-radius:999px; background:rgba(139,61,240,.22); border:1px solid var(--border2); font-size:.8rem; }
+th { color:#fff; background:rgba(59,130,246,.2); }
+.tag { display:inline-block; padding:.05rem .6rem; border-radius:999px; background:rgba(59,130,246,.22); border:1px solid var(--border2); font-size:.8rem; }
 .book-item { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.5rem 0; border-bottom:1px solid var(--border); }
 .hidden { display:none; }
 a { color:var(--purple); }
-code { background:rgba(139,61,240,.2); padding:.1em .4em; border-radius:6px; }
+code { background:rgba(59,130,246,.2); padding:.1em .4em; border-radius:6px; }
 </style></head>
 <body><main>
 <p style="margin:0 0 1rem"><a href="juge.html">← Espace judiciaire</a></p>

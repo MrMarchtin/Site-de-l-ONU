@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Ma faction — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Ma faction — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -158,7 +158,7 @@ onReady(async (user, profile) => {
       .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
     $("#joins").innerHTML = list.length ? list.map(j => `<article class="row"><h3>${esc(j.pseudo)}</h3>
       <p class="meta">Demande du ${fmtDate(j.createdAt)}</p>${j.message ? `<p class="prewrap">${esc(j.message)}</p>` : ""}
-      <div class="actions"><button class="btn small" data-act="accept" data-id="${j.id}">Accepter</button>
+      <div class="actions"><button class="btn accent small" data-act="accept" data-id="${j.id}">Accepter</button>
       <button class="btn danger small" data-act="decline" data-id="${j.id}">Refuser</button></div></article>`).join("")
       : '<p class="empty">Aucune demande en attente.</p>';
     $("#joins").querySelectorAll("button").forEach(b => b.onclick = async () => {

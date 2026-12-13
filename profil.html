@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Profil — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Profil — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -54,7 +54,7 @@ onReady(async (_u, _m, authP) => {
         <div class="p-name">
           <h1>${esc(p.pseudo)}</h1>
           <div class="p-tags">${roleBadgeHtml(p.role)}
-            ${memberOf ? `<a class="role-pill" style="--bc:#b983ff;text-decoration:none" href="faction.html?id=${esc(memberOf.id)}">🏴 ${esc(memberOf.name)}</a>` : ""}</div>
+            ${memberOf ? `<a class="role-pill" style="--bc:#7db4ff;text-decoration:none" href="faction.html?id=${esc(memberOf.id)}">🏴 ${esc(memberOf.name)}</a>` : ""}</div>
         </div>
       </div>
       ${p.bio ? `<p class="p-bio prewrap">${esc(p.bio)}</p>` : `<p class="p-bio empty">${isMe ? "Vous n’avez pas encore écrit de biographie." : "Ce joueur n’a pas encore écrit de biographie."}</p>`}

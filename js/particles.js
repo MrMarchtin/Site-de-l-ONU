@@ -7,7 +7,7 @@ export function initParticles() {
   canvas.setAttribute("aria-hidden", "true");
   document.body.prepend(canvas);
   const ctx = canvas.getContext("2d");
-  const COLORS = ["#a855f7", "#c084fc", "#7c3aed", "#d8b4fe", "#8b5cf6"];
+  const COLORS = ["#3b82f6", "#60a5fa", "#93c5fd", "#34d399", "#2dd4bf"];
   let w = 0, h = 0, raf = 0;
   const parts = [];
 
@@ -19,7 +19,7 @@ export function initParticles() {
       vx: (Math.random() - 0.5) * 0.2,
       a: Math.random() * Math.PI * 2, tw: 0.008 + Math.random() * 0.02,
       col: COLORS[Math.floor(Math.random() * COLORS.length)],
-      base: 0.25 + Math.random() * 0.55
+      base: 0.18 + Math.random() * 0.4
     };
   }
 
@@ -28,7 +28,7 @@ export function initParticles() {
     w = window.innerWidth; h = window.innerHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(90, Math.max(30, (w * h) / 22000)));
+    const n = Math.round(Math.min(48, Math.max(18, (w * h) / 40000)));
     while (parts.length < n) parts.push(spawn(true));
     parts.length = n;
     if (reduce) draw();
