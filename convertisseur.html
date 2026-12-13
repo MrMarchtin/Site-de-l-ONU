@@ -62,14 +62,20 @@ code { background:rgba(139,61,240,.2); padding:.1em .4em; border-radius:6px; }
         <option value="titre">Titre (TITRE I — …)</option>
         <option value="chapitre">Chapitre (Chapitre I — …)</option>
         <option value="article">Article (Article 1 — …)</option>
+        <option value="whole">Tout le texte = une seule loi</option>
       </select>
     </div>
-    <div>
+    <div id="pre-box">
       <label for="pre-title">Titre du préambule</label>
       <input id="pre-title" type="text" value="Préambule">
     </div>
   </div>
-  <label class="inline"><input type="checkbox" id="pre" checked> Le texte avant la première division est un préambule</label>
+  <div class="row hidden" id="whole-box" style="grid-template-columns: 1fr 2fr; margin-top:.4rem">
+    <div><label for="w-number">Référence de la loi</label><input id="w-number" type="text" placeholder="Ex. Livre X ou Préambule"></div>
+    <div><label for="w-title">Titre de la loi</label><input id="w-title" type="text"></div>
+  </div>
+  <label class="inline" id="pre-label"><input type="checkbox" id="pre"> Il y a un préambule : le texte placé avant la première division est à conserver</label>
+  <label class="inline"><input type="checkbox" id="sentence" checked> Passer les titres écrits en MAJUSCULES en casse normale</label>
   <p class="hint">Les divisions plus petites deviennent des titres (<code>#</code>) et sous-titres (<code>##</code>) dans le texte de chaque loi. Les puces • deviennent des listes, les tableaux (colonnes séparées par une tabulation) sont conservés.</p>
   <div class="actions"><button class="btn" id="convert" type="button">Convertir</button></div>
 </section>
@@ -78,6 +84,7 @@ code { background:rgba(139,61,240,.2); padding:.1em .4em; border-radius:6px; }
   <h2>3. Aperçu</h2>
   <div id="warnings"></div>
   <table><thead><tr><th>Référence</th><th>Titre</th><th>Mots</th><th>Titres</th></tr></thead><tbody id="preview"></tbody></table>
+  <p class="hint">Sur le site, une loi de même référence dans le même livre est ignorée ou remplacée : la page Import vous le montre avant de valider.</p>
   <div class="actions"><button class="btn" id="add" type="button">Ajouter au fichier final</button></div>
 </section>
 
@@ -98,9 +105,9 @@ const LEVELS = ["livre", "titre", "chapitre", "article"];
 const NAMES = { livre: "Livre", titre: "Titre", chapitre: "Chapitre", article: "Article" };
 const RE = LEVELS.map((kw) => new RegExp("^" + kw + "\\s+([IVXLCDM]+|\\d+[a-z]?|premier|première|unique)\\b\\s*[—–:.\\-]+\\s*(.*)$", "i"));
 
-function classify(line) {
+function classify(text) {
   for (let i = 0; i < RE.length; i++) {
-    const m = line.match(RE[i]);
+    const m = text.match(RE[i]);
     if (m) return { level: i, num: /^\d/.test(m[1]) || /^[ivxlcdm]+$/i.test(m[1]) ? m[1].toUpperCase() : m[1], rest: m[2].trim() };
   }
   return null;
@@ -108,36 +115,59 @@ function classify(line) {
 const clean = (t) => String(t || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
 const words = (t) => (t.match(/\S+/g) || []).length;
 
+// Nettoie une ligne : Markdown (#, **gras**, séparateurs, citations, puces) -> texte simple + niveau de titre éventuel
+function prep(raw) {
+  let l = raw.replace(/\u00a0/g, " ").replace(/[ \t]+$/, "");
+  const t = l.trim();
+  if (!t || /^([-*_=])(\s*\1){2,}$/.test(t)) return { text: "", hashes: 0, h: null };   // ligne vide ou séparateur
+  if (l.includes("\t")) return { text: l, hashes: 0, h: null, table: true };            // ligne de tableau : conservée telle quelle
+  let hashes = 0, text = t.replace(/^>\s?/, "");
+  const m = text.match(/^(#{1,6})\s*(.*)$/);
+  if (m && m[2]) { hashes = m[1].length; text = m[2]; }
+  text = text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/^\s*[•·▪●◦–*+]\s+/, "- ").replace(/^-\s+/, "- ").trim();
+  if (/^@(livre|loi)\b/i.test(text)) text = " " + text;   // évite de confondre avec une commande d'import
+  return { text, hashes, h: hashes || !/^- /.test(text) ? classify(text) : null };
+}
+
+function sentenceCase(s) {
+  return s === s.toUpperCase() && /[A-ZÀ-Ý]/.test(s) ? s.charAt(0) + s.slice(1).toLocaleLowerCase("fr") : s;
+}
+
 function convert(raw, o) {
-  const lines = raw.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").split("\n").map((l) => l.replace(/[ \t]+$/, ""));
-  const split = LEVELS.indexOf(o.split);
+  const whole = o.split === "whole";
+  const split = whole ? -1 : LEVELS.indexOf(o.split);
+  const items = raw.replace(/\r\n?/g, "\n").split("\n").map(prep);
+  // niveau de titre dans le texte d'une loi : le plus grand niveau présent -> "# ", les suivants -> "## "
+  const used = [...new Set(items.filter((i) => i.h && i.h.level > split).map((i) => i.h.level))].sort();
+  const line = (it) => {
+    if (it.table || !it.text) return it.text;
+    if (it.h && it.h.level > split) return (used.indexOf(it.h.level) === 0 ? "# " : "## ") + it.text;
+    if (it.hashes) return (it.hashes === 1 ? "# " : "## ") + it.text;   // autre titre Markdown
+    return it.text;
+  };
   const laws = [], warnings = [], pre = [];
   let cur = null, ignored = 0;
-  for (const line of lines) {
-    const h = classify(line.trim());
-    if (h && h.level === split) {
-      const number = NAMES[LEVELS[split]] + " " + h.num;
-      cur = { number, title: h.rest || number, body: [] };
-      laws.push(cur);
-      continue;
+  if (!whole) {
+    for (const it of items) {
+      if (it.h && it.h.level === split) {
+        const number = NAMES[LEVELS[split]] + " " + it.h.num;
+        const rest = o.sentence ? sentenceCase(it.h.rest) : it.h.rest;
+        cur = { number, title: rest || number, body: [] };
+        laws.push(cur);
+      } else if (!cur) pre.push(line(it));
+      else if (it.h && it.h.level < split) ignored++;
+      else cur.body.push(line(it));
     }
-    if (!cur) { pre.push(line); continue; }
-    if (h && h.level < split) { ignored++; continue; }
-    if (h && h.level > split) { cur.body.push((h.level - split === 1 ? "# " : "## ") + line.trim()); continue; }
-    let l = line.replace(/^\s*[•·▪●◦–]\s+/, "- ").replace(/^\s*-\s+/, "- ");
-    if (/^@(livre|loi)\b/i.test(l)) l = " " + l;   // évite de confondre avec une commande d'import
-    cur.body.push(l);
+    const preText = pre.join("\n").trim();
+    if (preText) {
+      if (o.pre) laws.unshift({ number: o.preTitle || "Préambule", title: o.preTitle || "Préambule", body: preText.split("\n") });
+      else warnings.push("Le texte placé avant la première division (" + words(preText) + " mots) a été ignoré. Cochez « préambule » s'il doit être conservé.");
+    }
+    if (ignored) warnings.push(ignored + " intitulé(s) d'un niveau supérieur ont été ignorés (ils ne correspondent à aucune loi).");
   }
-  // texte avant la première division
-  const preText = pre.filter((l, i) => !(i < 3 && /^\s*pr[ée]ambule\s*$/i.test(l))).join("\n").trim();
-  if (preText) {
-    if (o.pre) laws.unshift({ number: o.preTitle || "Préambule", title: o.preTitle || "Préambule", body: preText.split("\n") });
-    else warnings.push("Le texte placé avant la première division (" + words(preText) + " mots) a été ignoré.");
-  }
-  if (ignored) warnings.push(ignored + " intitulé(s) d'un niveau supérieur ont été ignorés (ils ne correspondent à aucune loi).");
   if (!laws.length && raw.trim()) {
-    warnings.push("Aucune division « " + NAMES[o.split] + " » trouvée : tout le texte est importé comme une seule loi.");
-    laws.push({ number: "1", title: o.title || "Texte", body: lines });
+    if (!whole) warnings.push("Aucune division « " + NAMES[LEVELS[split]] + " » trouvée : tout le texte est converti en une seule loi.");
+    laws.push({ number: o.number || "1", title: o.title || o.number || "Texte", body: items.map(line) });
   }
   for (const l of laws) {
     l.number = clean(l.number); l.title = clean(l.title);
@@ -161,12 +191,19 @@ if (typeof document !== "undefined") {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let current = null; const added = [];
 
+  const syncMode = () => {
+    const whole = $("split").value === "whole";
+    $("whole-box").classList.toggle("hidden", !whole);
+    $("pre-label").classList.toggle("hidden", whole);
+    $("pre-box").classList.toggle("hidden", whole);
+  };
+  $("split").addEventListener("change", syncMode); syncMode();
   $("file").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) $("src").value = await f.text(); });
   $("convert").onclick = () => {
     const book = { order: Number($("b-order").value) || 1, title: $("b-title").value, description: $("b-desc").value };
     if (!clean(book.title)) { alert("Indiquez le titre du livre."); return; }
     if (!$("src").value.trim()) { alert("Collez ou chargez un texte."); return; }
-    const res = convert($("src").value, { split: $("split").value, pre: $("pre").checked, preTitle: $("pre-title").value, title: book.title });
+    const res = convert($("src").value, { split: $("split").value, pre: $("pre").checked, preTitle: $("pre-title").value, sentence: $("sentence").checked, number: $("w-number").value, title: $("w-title").value });
     current = { book, laws: res.laws };
     $("warnings").innerHTML = res.warnings.map((w) => '<div class="warn">' + esc(w) + "</div>").join("");
     $("preview").innerHTML = res.laws.map((l) => "<tr><td>" + esc(l.number) + "</td><td>" + esc(l.title) + "</td><td>" + l.words + "</td><td>" + l.headings + "</td></tr>").join("");

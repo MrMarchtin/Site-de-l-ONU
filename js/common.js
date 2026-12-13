@@ -79,7 +79,7 @@ export function renderLaw(text) {
     if (!line) { flushAll(); continue; }
     if (line.includes("\t")) { flushPara(); flushList(); rows.push(line.split("\t").map((c) => c.trim())); continue; }
     flushRows();
-    const h = line.match(/^(#{1,2})\s+(.+)$/);
+    const h = line.match(/^(#{1,6})\s+(.+)$/);
     if (h) { flushPara(); flushList(); out.push(h[1].length === 1 ? `<h3>${esc(h[2])}</h3>` : `<h4>${esc(h[2])}</h4>`); continue; }
     const li = line.match(/^[-•]\s+(.+)$/);
     if (li) { flushPara(); list.push(esc(li[1])); continue; }

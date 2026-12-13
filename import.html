@@ -11,6 +11,8 @@
     <input id="file" type="file" accept=".txt,text/plain">
     <label for="src">Contenu à importer</label>
     <textarea id="src" style="min-height:260px;font-family:Consolas,monospace;font-size:.9rem" spellcheck="false"></textarea>
+    <label class="inline"><input type="checkbox" id="replace"> Remplacer les lois qui existent déjà (même livre, même référence)</label>
+    <p class="hint">Décoché : une loi déjà présente est laissée intacte. Coché : son texte est remplacé, sans retour en arrière possible.</p>
     <div class="actions">
       <button class="btn secondary" id="analyse" type="button">Analyser</button>
       <button class="btn" id="run" type="button" disabled>Importer</button>
@@ -74,47 +76,86 @@ function parse(text) {
   return { books, errors };
 }
 
-function analyse() {
-  const { books, errors } = parse($("#src").value);
-  parsed = errors.length ? null : books;
-  const nLaws = books.reduce((n, b) => n + b.laws.length, 0);
+let existing = { books: [], laws: [] }, lastBooks = [], lastErrors = [];
+
+async function loadExisting() {
+  const [bs, ls] = await Promise.all([getDocs(collection(db, "books")), getDocs(collection(db, "laws"))]);
+  existing = { books: bs.docs.map(d => ({ id: d.id, ...d.data() })), laws: ls.docs.map(d => ({ id: d.id, ...d.data() })) };
+}
+const findBook = (b) => existing.books.find(x => x.title === b.title);
+const findLaw = (b, l) => { const eb = findBook(b); return eb ? existing.laws.find(x => x.bookId === eb.id && x.number === l.number) : null; };
+
+function render() {
+  const replace = $("#replace").checked;
+  let nNew = 0, nExist = 0;
+  const books = lastBooks.map(b => `<div class="panel preview-book"><h3>Livre ${esc(b.order)} — ${esc(b.title)}</h3>
+    <p class="meta">${b.laws.length} loi(s) · ${findBook(b) ? "le livre existe déjà" : "nouveau livre"}</p>
+    <ul>${b.laws.map(l => {
+      const ex = findLaw(b, l);
+      if (ex) nExist++; else nNew++;
+      const tag = !ex ? '<span class="badge ok">nouvelle</span>'
+        : replace ? '<span class="badge bad">remplace la loi existante</span>'
+        : '<span class="badge">existe déjà — ignorée</span>';
+      return `<li>${esc(l.number)} — ${esc(l.title)} <span class="meta">(${wordCount(l.content)} mots)</span> ${tag}</li>`;
+    }).join("")}</ul></div>`).join("");
   $("#preview").innerHTML =
-    (errors.length ? `<div class="notice warn"><strong>À corriger avant l’import :</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>` : "") +
-    books.map(b => `<div class="panel preview-book"><h3>Livre ${esc(b.order)} — ${esc(b.title)}</h3>
-      <p class="meta">${b.laws.length} loi(s)</p>
-      <ul>${b.laws.map(l => `<li>${esc(l.number)} — ${esc(l.title)} <span class="meta">(${wordCount(l.content)} mots)</span></li>`).join("")}</ul></div>`).join("");
-  $("#run").disabled = !parsed;
-  $("#status").textContent = parsed ? `Prêt : ${books.length} livre(s) et ${nLaws} loi(s).` : "";
+    (lastErrors.length ? `<div class="notice warn"><strong>À corriger avant l’import :</strong><ul>${lastErrors.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>` : "") + books;
+  const todo = nNew + (replace ? nExist : 0);
+  $("#run").disabled = !parsed || todo === 0;
+  $("#status").textContent = parsed
+    ? `${nNew} nouvelle(s) loi(s)` + (nExist ? ` · ${nExist} déjà présente(s), ${replace ? "à remplacer" : "ignorée(s)"}` : "") + "."
+    : "";
+}
+
+async function analyse() {
+  const { books, errors } = parse($("#src").value);
+  lastBooks = books; lastErrors = errors;
+  parsed = errors.length ? null : books;
+  $("#status").textContent = "Analyse…";
+  try { await loadExisting(); } catch (e) { existing = { books: [], laws: [] }; }
+  render();
 }
 
 async function run() {
   if (!parsed) return;
-  const nLaws = parsed.reduce((n, b) => n + b.laws.length, 0);
-  if (!confirm(`Importer ${parsed.length} livre(s) et ${nLaws} loi(s) ?\nLes lois déjà présentes (même livre et même référence) seront mises à jour.`)) return;
+  const replace = $("#replace").checked;
+  await loadExisting();
+  let nNew = 0, nRep = 0;
+  parsed.forEach(b => b.laws.forEach(l => { if (!findLaw(b, l)) nNew++; else if (replace) nRep++; }));
+  if (!nNew && !nRep) { toast("Rien à importer.", "error"); return; }
+  const msg = `Importer ${nNew} nouvelle(s) loi(s)` + (nRep ? ` et REMPLACER ${nRep} loi(s) existante(s) (irréversible)` : "") + " ?";
+  if (!confirm(msg)) return;
   $("#run").disabled = true; $("#analyse").disabled = true;
   try {
-    const [bs, ls] = await Promise.all([getDocs(collection(db, "books")), getDocs(collection(db, "laws"))]);
-    const oldBooks = bs.docs.map(d => ({ id: d.id, ...d.data() }));
-    const oldLaws = ls.docs.map(d => ({ id: d.id, ...d.data() }));
     let done = 0;
+    const total = nNew + nRep;
     for (const b of parsed) {
-      const bdata = { title: b.title, order: b.order, description: b.description };
-      const eb = oldBooks.find(x => x.title === b.title);
+      const eb = findBook(b);
       let bookId;
-      if (eb) { await updateDoc(doc(db, "books", eb.id), bdata); bookId = eb.id; }
-      else { bookId = (await addDoc(collection(db, "books"), { ...bdata, createdAt: serverTimestamp() })).id; }
-      let position = 0;
+      if (eb) {
+        bookId = eb.id;
+        if (b.description) await updateDoc(doc(db, "books", eb.id), { description: b.description });   // le reste du livre n'est pas modifié
+      } else {
+        bookId = (await addDoc(collection(db, "books"), { title: b.title, order: b.order, description: b.description, createdAt: serverTimestamp() })).id;
+      }
+      let maxPos = Math.max(0, ...existing.laws.filter(x => x.bookId === bookId).map(x => Number(x.position) || 0));
       for (const l of b.laws) {
-        position++;
-        const data = { bookId, bookTitle: b.title, number: l.number, title: l.title, summary: l.summary, content: l.content, position };
-        const el = oldLaws.find(x => x.bookId === bookId && x.number === l.number);
-        if (el) await updateDoc(doc(db, "laws", el.id), { ...data, updatedAt: serverTimestamp() });
-        else await addDoc(collection(db, "laws"), { ...data, authorUid: currentUser.uid, createdAt: serverTimestamp() });
+        const ex = findLaw(b, l);
+        if (ex && !replace) continue;
+        const data = { bookId, bookTitle: b.title, number: l.number, title: l.title, summary: l.summary, content: l.content };
+        if (ex) {
+          if (ex.position == null) data.position = ++maxPos;
+          await updateDoc(doc(db, "laws", ex.id), { ...data, updatedAt: serverTimestamp() });
+        } else {
+          await addDoc(collection(db, "laws"), { ...data, position: ++maxPos, authorUid: currentUser.uid, createdAt: serverTimestamp() });
+        }
         done++;
-        $("#status").textContent = `Import en cours… ${done} / ${nLaws}`;
+        $("#status").textContent = `Import en cours… ${done} / ${total}`;
       }
     }
     try { sessionStorage.removeItem("onu-books"); } catch (e) {}
+    await loadExisting();
+    render();
     $("#status").textContent = `Import terminé : ${done} loi(s). Consultez la page « Lois ».`;
     toast("Import terminé.", "ok");
   } catch (err) {
@@ -122,7 +163,7 @@ async function run() {
     $("#status").textContent = "L’import s’est arrêté : " + authError(err);
     toast(authError(err), "error");
   }
-  $("#analyse").disabled = false; $("#run").disabled = !parsed;
+  $("#analyse").disabled = false;
 }
 
 onReady(async (user, profile) => {
@@ -135,6 +176,7 @@ onReady(async (user, profile) => {
     analyse();
   });
   $("#analyse").onclick = analyse;
+  $("#replace").addEventListener("change", render);
   $("#run").onclick = run;
 });
 </script>
