@@ -98,8 +98,21 @@ onReady(async (user, profile) => {
           const factionId = row.querySelector(".u-faction").value || null;
           const pseudo = row.querySelector(".u-pseudo").value.trim();
           if (!pseudo) throw new Error("Le pseudo ne peut pas être vide.");
+          const oldFid = usersById[id].factionId || null, oldPseudo = usersById[id].pseudo;
           await updateDoc(doc(db, "users", id), { pseudo, role, factionId });
           await mirrorProfile(id, pseudo, role, factionId, factionName(factionId));
+          // la liste des joueurs des factions suit le changement (retrait de l'ancienne, ajout à la nouvelle)
+          const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+          const ops = [];
+          if (oldFid && oldFid !== factionId) {
+            const f = factions.find(x => x.id === oldFid);
+            if (f) { f.members = (f.members || []).filter(m => !same(m, oldPseudo) && !same(m, pseudo)); ops.push(updateDoc(doc(db, "factions", f.id), { members: f.members })); }
+          }
+          if (factionId && (factionId !== oldFid || pseudo !== oldPseudo)) {
+            const f = factions.find(x => x.id === factionId);
+            if (f) { f.members = [...(f.members || []).filter(m => !same(m, oldPseudo) && !same(m, pseudo)), pseudo]; ops.push(updateDoc(doc(db, "factions", f.id), { members: f.members })); }
+          }
+          await Promise.all(ops);
           if (pseudo !== usersById[id].pseudo) {   // le dirigeant d'une faction garde son nom à jour
             await Promise.all(factions.filter(f => f.leaderUid === id).map(f => updateDoc(doc(db, "factions", f.id), { leaderPseudo: pseudo })));
             factions.forEach(f => { if (f.leaderUid === id) f.leaderPseudo = pseudo; });

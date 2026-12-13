@@ -38,6 +38,13 @@ onReady(async (_u, _m, authP) => {
     supports: supports.length, bioLen: (p.bio || "").trim().length, hasImage: !!(p.avatarImg || p.bannerImg || p.bannerUrl)
   }, p.badges || []);
   const unlocked = badges.filter(b => b.unlocked).length;
+  let memberOf = p.factionId && p.factionName ? { id: p.factionId, name: p.factionName } : null;
+  if (!memberOf) {   // membre d'une faction sans compte lié : on cherche dans les listes de joueurs
+    try {
+      const fs = await getDocs(query(collection(db, "factions"), where("members", "array-contains", p.pseudo)));
+      if (!fs.empty) memberOf = { id: fs.docs[0].id, name: fs.docs[0].data().name };
+    } catch (e) { /* ignore */ }
+  }
 
   $("#profile").innerHTML = `
     <div class="p-banner">${banner ? `<img src="${esc(banner)}" alt="" onerror="this.remove()">` : ""}</div>
@@ -47,7 +54,7 @@ onReady(async (_u, _m, authP) => {
         <div class="p-name">
           <h1>${esc(p.pseudo)}</h1>
           <div class="p-tags">${roleBadgeHtml(p.role)}
-            ${p.factionId && p.factionName ? `<a class="role-pill" style="--bc:#b983ff;text-decoration:none" href="faction.html?id=${esc(p.factionId)}">🏴 ${esc(p.factionName)}</a>` : ""}</div>
+            ${memberOf ? `<a class="role-pill" style="--bc:#b983ff;text-decoration:none" href="faction.html?id=${esc(memberOf.id)}">🏴 ${esc(memberOf.name)}</a>` : ""}</div>
         </div>
       </div>
       ${p.bio ? `<p class="p-bio prewrap">${esc(p.bio)}</p>` : `<p class="p-bio empty">${isMe ? "Vous n’avez pas encore écrit de biographie." : "Ce joueur n’a pas encore écrit de biographie."}</p>`}

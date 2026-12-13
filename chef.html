@@ -37,6 +37,9 @@
     <div class="actions"><button class="btn" type="submit">Enregistrer le profil</button></div>
   </form>
 
+  <h2>Demandes d’adhésion</h2>
+  <div id="joins" class="list"></div>
+
   <h2>Dernières conquêtes</h2>
   <form id="conq-form" class="panel">
     <label for="q-title">Titre</label>
@@ -149,7 +152,39 @@ onReady(async (user, profile) => {
       catch (err) { toast(authError(err), "error"); }
     });
   }
+  async function loadJoins() {
+    const s = await getDocs(query(collection(db, "joinRequests"), where("factionId", "==", fid)));
+    const list = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(j => j.status === "pending")
+      .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+    $("#joins").innerHTML = list.length ? list.map(j => `<article class="row"><h3>${esc(j.pseudo)}</h3>
+      <p class="meta">Demande du ${fmtDate(j.createdAt)}</p>${j.message ? `<p class="prewrap">${esc(j.message)}</p>` : ""}
+      <div class="actions"><button class="btn small" data-act="accept" data-id="${j.id}">Accepter</button>
+      <button class="btn danger small" data-act="decline" data-id="${j.id}">Refuser</button></div></article>`).join("")
+      : '<p class="empty">Aucune demande en attente.</p>';
+    $("#joins").querySelectorAll("button").forEach(b => b.onclick = async () => {
+      const j = list.find(x => x.id === b.dataset.id);
+      b.disabled = true;
+      try {
+        if (b.dataset.act === "accept") {
+          const members = pf.members.value.split("\n").map(x => x.trim()).filter(Boolean);
+          if (members.length >= 100) throw new Error("La faction compte déjà 100 joueurs.");
+          await updateDoc(doc(db, "joinRequests", j.id), { status: "accepted", reviewedAt: serverTimestamp() });
+          if (!members.some(m => m.toLowerCase() === j.pseudo.toLowerCase())) {
+            members.push(j.pseudo);
+            await updateDoc(doc(db, "factions", fid), { members });
+            pf.members.value = members.join("\n");   // garde le formulaire à jour
+          }
+          toast(j.pseudo + " a rejoint la faction.", "ok");
+        } else {
+          await updateDoc(doc(db, "joinRequests", j.id), { status: "declined", reviewedAt: serverTimestamp() });
+          toast("Demande refusée.", "ok");
+        }
+        await loadJoins();
+      } catch (err) { toast(authError(err), "error"); b.disabled = false; }
+    });
+  }
   await Promise.all([
+    loadJoins(),
     loadList("conquests", "#conquests", "Aucune conquête enregistrée."),
     loadList("posts", "#posts", "Aucune annonce publiée.")
   ]);

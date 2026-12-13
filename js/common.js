@@ -142,12 +142,18 @@ function renderChrome(user, profile) {
     link("joueurs.html", "Joueurs", ["joueurs.html", "profil.html"])
   ];
   if (role === "chef") nav.push(link("chef.html", "Ma faction"));
-  if (role === "juge" || role === "admin") nav.push(link("juge.html", "Espace judiciaire"));
-  if (role === "admin") nav.push(link("admin.html", "Administration"), link("import.html", "Import"));
+  if (role === "juge" || role === "admin") nav.push(link("juge.html", "Espace judiciaire", ["juge.html", "import.html"]));
+  if (role === "admin") nav.push(link("admin.html", "Administration"));
 
+  const pseudo = (profile && profile.pseudo) || (user && user.email) || "";
+  const roleLabel = profile && ROLES[profile.role] ? ROLES[profile.role] : "";
+  const custom = profile && safeImg(profile.avatar);
+  const avatarSrc = custom || (profile && profile.pseudo ? "https://minotar.net/helm/" + encodeURIComponent(profile.pseudo) + "/64.png" : "");
   const auth_ = user
-    ? `<a class="user-chip" href="compte.html" title="Mon compte">${esc((profile && profile.pseudo) || user.email)}</a>
-       <button id="logout" class="btn secondary small" type="button">Déconnexion</button>`
+    ? `<a class="user-chip" href="compte.html" title="Mon compte">
+         <span class="uc-avatar"><span>${esc(pseudo.slice(0, 1).toUpperCase())}</span>${avatarSrc ? `<img ${custom ? "" : 'class="mc" '}src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : ""}</span>
+         <span class="uc-text"><strong>${esc(pseudo)}</strong>${roleLabel ? `<small>${esc(roleLabel)}</small>` : ""}</span>
+       </a>`
     : `<a class="btn secondary small" href="connexion.html">Connexion</a>
        <a class="btn small" href="connexion.html#inscription">Créer un compte</a>`;
 
@@ -161,8 +167,6 @@ function renderChrome(user, profile) {
       <nav aria-label="Navigation principale">${nav.join("")}</nav>
       <div class="auth">${auth_}</div>
     </div>`;
-    const lo = $("#logout");
-    if (lo) lo.onclick = async () => { await signOut(auth); location.href = "index.html"; };
     const btn = $("#lois-btn"), menu = $("#lois-menu");
     btn.addEventListener("pointerenter", () => { booksMenu(); }, { once: true });
     btn.onclick = async (e) => {
@@ -193,7 +197,7 @@ export function guard(user, profile, roles) {
 const readSession = () => { try { return JSON.parse(localStorage.getItem("onu-session") || "null"); } catch (e) { return null; } };
 const writeSession = (profile) => {
   try {
-    if (profile) localStorage.setItem("onu-session", JSON.stringify({ pseudo: profile.pseudo, role: profile.role }));
+    if (profile) localStorage.setItem("onu-session", JSON.stringify({ pseudo: profile.pseudo, role: profile.role, avatar: profile.avatar || "" }));
     else localStorage.removeItem("onu-session");
   } catch (e) { /* ignore */ }
 };
@@ -224,8 +228,11 @@ export function onReady(cb, { eager = false } = {}) {
     let profile = null;
     if (user) {
       try {
-        const s = await getDoc(doc(db, "users", user.uid));
-        if (s.exists()) profile = { id: s.id, ...s.data() };
+        const [s, ps] = await Promise.all([
+          getDoc(doc(db, "users", user.uid)),
+          getDoc(doc(db, "profiles", user.uid)).catch(() => null)
+        ]);
+        if (s.exists()) profile = { id: s.id, ...s.data(), avatar: ps && ps.exists() ? (ps.data().avatarImg || "") : "" };
       } catch (e) { console.error(e); }
     }
     renderChrome(user, profile);
@@ -244,3 +251,11 @@ export async function submitFactionRequest(uid, pseudo, { name, description, pro
 
 if (document.readyState === "complete") initParticles();
 else window.addEventListener("load", () => setTimeout(initParticles, 50));
+
+// Déconnexion (accessible depuis « Mon compte »)
+export async function logout() {
+  try { await signOut(auth); } finally {
+    try { localStorage.removeItem("onu-session"); } catch (e) { /* ignore */ }
+    location.href = "index.html";
+  }
+}

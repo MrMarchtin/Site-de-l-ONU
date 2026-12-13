@@ -42,13 +42,34 @@ onReady(async (_u, _p, authP) => {
   const banner = safeImg(f.bannerImg) || safeImg(f.bannerUrl);
   const logo = safeImg(f.logoImg);
   const supRef = user ? doc(db, "supporters", user.uid + "_" + fid) : null;
+  const joinRef = user ? doc(db, "joinRequests", user.uid + "_" + fid) : null;
   const canManage = profile && (profile.role === "admin" || (profile.role === "chef" && profile.factionId === fid));
 
   async function render() {
-    const [sup, mine] = await Promise.all([
+    const [sup, mine, jsnap] = await Promise.all([
       getDocs(query(collection(db, "supporters"), where("factionId", "==", fid))),
-      supRef ? getDoc(supRef) : Promise.resolve(null)
+      supRef ? getDoc(supRef) : Promise.resolve(null),
+      joinRef ? getDoc(joinRef).catch(() => null) : Promise.resolve(null)
     ]);
+    // demande pour rejoindre la faction
+    const myPseudo = profile ? profile.pseudo : "";
+    const isMember = !!myPseudo && members.some(m => String(m).toLowerCase() === myPseudo.toLowerCase());
+    const isLeader = !!profile && profile.role === "chef" && profile.factionId === fid;
+    const jr = jsnap && jsnap.exists() ? jsnap.data() : null;
+    let joinHtml = "", joinDialog = "";
+    if (user && profile && isMember) joinHtml = '<span class="pill">✓ Vous êtes membre</span>';
+    else if (user && profile && !isLeader && profile.role !== "admin") {
+      if (!jr) joinHtml = '<button id="join" class="btn secondary" type="button">Demander à rejoindre</button>';
+      else if (jr.status === "pending") joinHtml = '<span class="pill">Demande envoyée</span><button id="join-cancel" class="btn secondary small" type="button">Annuler</button>';
+      else if (jr.status === "declined") joinHtml = '<span class="pill">Demande refusée</span><button id="join-retry" class="btn secondary small" type="button">Refaire une demande</button>';
+      else joinHtml = '<span class="pill">Demande acceptée</span>';
+      joinDialog = `<dialog id="join-dlg" class="dlg">
+        <h3>Rejoindre ${esc(f.name)}</h3>
+        <label for="join-msg">Message pour le chef (facultatif)</label>
+        <textarea id="join-msg" maxlength="300" placeholder="Présentez-vous en quelques mots…"></textarea>
+        <div class="actions"><button class="btn" id="join-send" type="button">Envoyer la demande</button><button class="btn secondary" id="join-close" type="button">Annuler</button></div>
+      </dialog>`;
+    }
     const supporting = mine && mine.exists();
     const button = !user
       ? '<a class="btn" href="connexion.html">Connectez-vous pour soutenir</a>'
@@ -73,7 +94,7 @@ onReady(async (_u, _p, authP) => {
             ${logo ? `<img class="f-logo" src="${esc(logo)}" alt="">` : ""}
             <h1>${esc(f.name)}</h1>
           </div>
-          <div class="actions">${button}${canManage ? `<a class="btn secondary" href="chef.html?id=${esc(fid)}">Gérer la faction</a>` : ""}</div>
+          <div class="actions">${button}${joinHtml}${canManage ? `<a class="btn secondary" href="chef.html?id=${esc(fid)}">Gérer la faction</a>` : ""}</div>
         </div>
       </section>
 
@@ -117,7 +138,21 @@ onReady(async (_u, _p, authP) => {
             ${members.length ? `<ul class="members">${members.map(m => `<li><img src="https://minotar.net/helm/${encodeURIComponent(m)}/32.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(m)}</span></li>`).join("")}</ul>` : '<p class="empty" style="padding:0">Liste non renseignée.</p>'}
           </div>
         </aside>
-      </div>`;
+      </div>${joinDialog}`;
+
+    const dlg = $("#join-dlg");
+    const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+    on("#join", () => dlg.showModal());
+    on("#join-close", () => dlg.close());
+    on("#join-send", async () => {
+      const btn = $("#join-send"); btn.disabled = true;
+      try {
+        await setDoc(joinRef, { uid: user.uid, pseudo: profile.pseudo, factionId: fid, factionName: f.name, message: $("#join-msg").value.trim(), status: "pending", createdAt: serverTimestamp() });
+        dlg.close(); toast("Demande envoyée au chef de la faction.", "ok"); await render();
+      } catch (e) { toast(authError(e), "error"); btn.disabled = false; }
+    });
+    on("#join-cancel", async () => { try { await deleteDoc(joinRef); await render(); } catch (e) { toast(authError(e), "error"); } });
+    on("#join-retry", async () => { try { await deleteDoc(joinRef); await render(); $("#join").click(); } catch (e) { toast(authError(e), "error"); } });
 
     const t = $("#toggle");
     if (t) t.onclick = async () => {

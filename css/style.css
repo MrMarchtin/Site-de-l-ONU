@@ -295,3 +295,22 @@ td select { padding: .35rem .5rem; }
 .skeleton.line { min-height: 20px; border-radius: 8px; margin: .9rem 0; }
 @keyframes shimmer { to { background-position: -220% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* ===== Pastille de profil ===== */
+.user-chip { display: flex; align-items: center; gap: .6rem; padding: .25rem .9rem .25rem .3rem; }
+.uc-avatar { position: relative; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, #6d28d9, #2a1450); font-weight: 700; font-size: .9rem; }
+.uc-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.uc-avatar img.mc { image-rendering: pixelated; }
+.uc-text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
+.uc-text strong { font-size: .9rem; }
+.uc-text small { color: var(--muted); font-size: .72rem; }
+
+/* ===== Navigation de l'espace judiciaire ===== */
+.subnav { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 1.4rem; padding: .3rem; width: fit-content; max-width: 100%; background: rgba(255,255,255,.05); border: 1px solid var(--border); border-radius: 14px; }
+.subnav a { padding: .5rem 1.05rem; border-radius: 10px; color: #d9cdee; text-decoration: none; font-weight: 500; font-size: .94rem; }
+.subnav a:hover { background: rgba(185,131,255,.14); color: #fff; }
+.subnav a[aria-current="page"] { background: linear-gradient(135deg, #9a4dff, #6d28d9); color: #fff; }
+
+/* ===== Boîte de dialogue ===== */
+.dlg { background: var(--glass-strong); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 16px; padding: 1.3rem 1.5rem; width: min(92vw, 460px); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.dlg::backdrop { background: rgba(5,3,10,.7); backdrop-filter: blur(4px); }

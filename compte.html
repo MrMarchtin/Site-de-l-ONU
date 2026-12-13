@@ -35,6 +35,9 @@
   <h2>Factions que je soutiens</h2>
   <div id="subs" class="list"></div>
 
+  <h2>Mes demandes d’adhésion</h2>
+  <div id="joins" class="list"></div>
+
   <h2>Demande de création de faction</h2>
   <div id="requests"></div>
   <form id="req-form" class="panel hidden">
@@ -51,7 +54,7 @@
 <footer id="site-footer"></footer>
 <script type="module">
 import { db, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, query, where, serverTimestamp } from "./js/firebase.js";
-import { onReady, guard, esc, fmtDate, toast, authError, submitFactionRequest, ROLES, $ } from "./js/common.js";
+import { onReady, guard, esc, fmtDate, toast, authError, submitFactionRequest, ROLES, logout, $ } from "./js/common.js";
 import { wireImageInput, IMG } from "./js/images.js";
 
 const STATUS = { pending: ["En attente", ""], approved: ["Acceptée", "ok"], rejected: ["Refusée", "bad"] };
@@ -61,7 +64,9 @@ onReady(async (user, profile) => {
   if (!guard(user, profile)) return;
 
   $("#account").innerHTML = `<p><strong>${esc(profile.pseudo)}</strong><br><span class="meta">${esc(profile.email)}</span></p>
-    <p><span class="badge">${esc(ROLES[profile.role] || profile.role)}</span></p>`;
+    <p><span class="badge">${esc(ROLES[profile.role] || profile.role)}</span></p>
+    <div class="actions"><button id="logout" class="btn secondary small" type="button">Se déconnecter</button></div>`;
+  $("#logout").onclick = logout;
   $("#profile-link").href = "profil.html?id=" + user.uid;
 
   // ----- Profil public -----
@@ -125,6 +130,21 @@ onReady(async (user, profile) => {
   }
 
   // ----- Demandes de faction -----
+  const JSTATUS = { pending: ["En attente", ""], accepted: ["Acceptée", "ok"], declined: ["Refusée", "bad"] };
+  async function loadJoins() {
+    const s = await getDocs(query(collection(db, "joinRequests"), where("uid", "==", user.uid)));
+    const list = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    $("#joins").innerHTML = list.length ? list.map(j => `<div class="row"><div class="actions">
+        <a href="faction.html?id=${esc(j.factionId)}"><h3>${esc(j.factionName)}</h3></a>
+        <span class="badge ${(JSTATUS[j.status] || ["", ""])[1]}">${(JSTATUS[j.status] || [j.status])[0]}</span>
+        <button class="btn secondary small" data-id="${j.id}">${j.status === "pending" ? "Annuler la demande" : "Supprimer"}</button></div></div>`).join("")
+      : '<p class="empty">Aucune demande d’adhésion. Vous pouvez en envoyer une depuis la page d’une faction.</p>';
+    $("#joins").querySelectorAll("button").forEach(b => b.onclick = async () => {
+      try { await deleteDoc(doc(db, "joinRequests", b.dataset.id)); await loadJoins(); }
+      catch (e) { toast(authError(e), "error"); }
+    });
+  }
+
   async function loadRequests() {
     const r = await getDocs(query(collection(db, "factionRequests"), where("uid", "==", user.uid)));
     const list = r.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -148,7 +168,7 @@ onReady(async (user, profile) => {
     btn.disabled = false;
   });
 
-  await Promise.all([loadSubs(), loadRequests()]);
+  await Promise.all([loadSubs(), loadRequests(), loadJoins()]);
 });
 </script>
 </body></html>
