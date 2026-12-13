@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Profil — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Profil — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -14,12 +14,14 @@ import { PLAYER_AUTO, PLAYER_SPECIAL, resolveBadges, badgeGridHtml, roleBadgeHtm
 const uid = qs("id");
 const safeUrl = (u) => (/^https:\/\/\S+$/.test(u || "") ? u : "");
 
-onReady(async (user, me) => {
+onReady(async (_u, _m, authP) => {
   if (!uid) { $("#profile").innerHTML = '<div class="notice">Profil introuvable.</div>'; return; }
-  const [ps, sups] = await Promise.all([
+  const [ps, sups, session] = await Promise.all([
     getDoc(doc(db, "profiles", uid)),
-    getDocs(query(collection(db, "supporters"), where("uid", "==", uid)))
+    getDocs(query(collection(db, "supporters"), where("uid", "==", uid))),
+    authP
   ]);
+  const { user, profile: me } = session;
   const isMe = !!user && user.uid === uid;
   let p = ps.exists() ? ps.data() : null;
   if (!p && isMe && me) p = { pseudo: me.pseudo, role: me.role, bio: "", badges: [], factionId: me.factionId || null };
@@ -57,6 +59,6 @@ onReady(async (user, me) => {
 
     <h2>Factions soutenues</h2>
     ${supports.length ? `<div class="faction-list">${supports.map(s => `<a href="faction.html?id=${esc(s.factionId)}">${esc(s.factionName)}</a>`).join("")}</div>` : '<p class="empty">Aucune faction soutenue pour le moment.</p>'}`;
-});
+}, { eager: true });
 </script>
 </body></html>

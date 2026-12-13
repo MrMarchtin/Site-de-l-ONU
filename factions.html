@@ -1,25 +1,27 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Factions — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Factions — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
   <h1 class="page-title">Les factions</h1>
   <p class="lead">Classement des factions reconnues par l’ONU, selon leur niveau et leur score. Créez un compte pour soutenir celle de votre choix. <a href="niveaux.html">Comprendre les niveaux</a></p>
-  <div id="factions" class="faction-grid"></div>
+  <div id="factions" class="faction-grid"><div class="skeleton" style="min-height:290px"></div><div class="skeleton" style="min-height:290px"></div><div class="skeleton" style="min-height:290px"></div></div>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, collection, getDocs } from "./js/firebase.js";
+import { db, collection, getDocs, query, where, countDocs } from "./js/firebase.js";
 import { onReady, esc, safeImg } from "./js/common.js";
 import { ROMAN, levelFor } from "./js/levels.js";
 
 
 onReady(async () => {
-  const [fs, ss] = await Promise.all([getDocs(collection(db, "factions")), getDocs(collection(db, "supporters"))]);
-  const count = {};
-  ss.forEach(d => { const f = d.data().factionId; count[f] = (count[f] || 0) + 1; });
+  const fs = await getDocs(collection(db, "factions"));
   const list = fs.docs.map(d => ({ id: d.id, ...d.data(), points: Number(d.data().points) || 0 }))
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "fr"));
+  const counts = await Promise.all(list.map(f =>
+    countDocs(query(collection(db, "supporters"), where("factionId", "==", f.id))).catch(() => 0)));
+  const count = {};
+  list.forEach((f, i) => { count[f.id] = counts[i]; });
   const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
   document.getElementById("factions").innerHTML = list.length ? list.map(f => {
     const lv = levelFor(f.points);
@@ -42,6 +44,6 @@ onReady(async () => {
       </div>
     </a>`;
   }).join("") : '<p class="empty">Aucune faction reconnue pour le moment.</p>';
-});
+}, { eager: true });
 </script>
 </body></html>

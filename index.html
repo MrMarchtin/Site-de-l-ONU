@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>ONU — Journal officiel du serveur</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>ONU — Journal officiel du serveur</title></head>
 <body>
 <header id="site-header"></header>
 <section class="hero"><div class="container">
@@ -14,11 +14,11 @@
 <main class="container" id="main">
   <section id="livres">
     <h2><span class="titre">Titre I</span>Les livres des lois</h2>
-    <div id="books" class="grid"></div>
+    <div id="books" class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
   </section>
   <div class="two-col">
-    <section><h2><span class="titre">Titre II</span>Dernières lois</h2><div id="latest-laws" class="list"></div></section>
-    <section><h2><span class="titre">Titre III</span>Annonces</h2><div id="latest-posts" class="list"></div></section>
+    <section><h2><span class="titre">Titre II</span>Dernières lois</h2><div id="latest-laws" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div></section>
+    <section><h2><span class="titre">Titre III</span>Annonces</h2><div id="latest-posts" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div></section>
   </div>
 </main>
 <footer id="site-footer"></footer>
@@ -57,6 +57,6 @@ onReady(async () => {
         <a href="faction.html?id=${esc(p.factionId)}"><h3>${esc(p.title)}</h3></a>
         <p class="meta">${esc(p.factionName)} · ${fmtDate(p.createdAt)}</p>
       </div>`; }).join("");
-});
+}, { eager: true });
 </script>
 </body></html>

@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap");
-
 :root {
   --bg: #0a0812;
   --glass: rgba(27, 20, 46, .62);
@@ -290,3 +288,10 @@ td select { padding: .35rem .5rem; }
 .dir-info { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-width: 0; }
 .dir-info strong { font-family: var(--display); font-size: 1.05rem; color: #fff; }
 .f-side .badge-grid { grid-template-columns: repeat(2, 1fr); }
+
+/* ===== Chargement ===== */
+.skeleton { min-height: 120px; border-radius: 16px; border: 1px solid var(--border);
+  background: linear-gradient(100deg, rgba(255,255,255,.035) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.035) 70%); background-size: 220% 100%; animation: shimmer 1.3s linear infinite; }
+.skeleton.line { min-height: 20px; border-radius: 8px; margin: .9rem 0; }
+@keyframes shimmer { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

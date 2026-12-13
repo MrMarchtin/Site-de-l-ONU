@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convertisseur de lois — ONU</title>
+<style>
+:root { --bg:#0a0812; --panel:rgba(27,20,46,.7); --border:rgba(185,131,255,.2); --border2:rgba(185,131,255,.45); --ink:#ece6f7; --muted:#a79bc2; --purple:#b983ff; --ok:#5fd08a; --warn:#f2c14e; }
+* { box-sizing: border-box; }
+body { margin:0; color:var(--ink); font:16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; min-height:100vh;
+  background: radial-gradient(ellipse 80% 40% at 50% -10%, #2b1560, rgba(43,21,96,0) 70%), linear-gradient(#0d0a17, var(--bg)); background-attachment: fixed; }
+main { max-width: 900px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin: 0 0 .4rem; color:#fff; letter-spacing:-.02em; }
+h2 { font-size: 1.15rem; margin: 0 0 .6rem; color:#fff; }
+.lead { color:#c9bde0; margin:0 0 1.4rem; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:1.1rem 1.3rem 1.3rem; margin:1rem 0; }
+label { display:block; font-weight:500; margin:.8rem 0 .25rem; font-size:.92rem; color:#d9cdee; }
+label.inline { display:flex; gap:.5rem; align-items:center; }
+input[type=text], input[type=number], select, textarea { width:100%; padding:.6rem .8rem; border:1px solid var(--border2); border-radius:10px; font:inherit; background:rgba(8,5,16,.75); color:#f4efff; }
+textarea { min-height: 220px; resize: vertical; font-family: Consolas, monospace; font-size:.88rem; }
+input:focus, select:focus, textarea:focus { outline:none; border-color:var(--purple); box-shadow:0 0 0 3px rgba(185,131,255,.22); }
+select option { background:#140e24; }
+.row { display:grid; grid-template-columns: 90px 1fr; gap:.8rem; }
+.btn { font:600 .95rem/1.2 inherit; font-family:inherit; color:#fff; background:linear-gradient(135deg,#9a4dff,#6d28d9); border:0; padding:.6rem 1.2rem; border-radius:999px; cursor:pointer; box-shadow:0 4px 16px rgba(109,40,217,.4); }
+.btn:hover { filter:brightness(1.1); }
+.btn.secondary { background:rgba(255,255,255,.08); box-shadow:inset 0 0 0 1px var(--border2); }
+.btn[disabled] { opacity:.45; cursor:not-allowed; }
+.actions { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1rem; align-items:center; }
+.hint { color:var(--muted); font-size:.85rem; margin:.3rem 0 0; }
+.warn { border-left:3px solid var(--warn); background:rgba(242,193,78,.08); padding:.6rem .9rem; border-radius:8px; margin:.5rem 0; font-size:.92rem; }
+table { width:100%; border-collapse:collapse; font-size:.92rem; margin-top:.5rem; }
+th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--border); }
+th { color:#fff; background:rgba(139,61,240,.2); }
+.tag { display:inline-block; padding:.05rem .6rem; border-radius:999px; background:rgba(139,61,240,.22); border:1px solid var(--border2); font-size:.8rem; }
+.book-item { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.5rem 0; border-bottom:1px solid var(--border); }
+.hidden { display:none; }
+a { color:var(--purple); }
+code { background:rgba(139,61,240,.2); padding:.1em .4em; border-radius:6px; }
+</style></head>
+<body><main>
+<h1>Convertisseur de lois</h1>
+<p class="lead">Collez le texte d’un livre de lois (depuis Word, Google Docs, Discord…). Le convertisseur le découpe en lois et le met au format de la page « Import » du site. Tout se passe dans votre navigateur : rien n’est envoyé.</p>
+
+<section class="panel">
+  <h2>1. Le livre</h2>
+  <div class="row">
+    <div><label for="b-order">Numéro</label><input id="b-order" type="number" min="1" value="1"></div>
+    <div><label for="b-title">Titre du livre</label><input id="b-title" type="text" placeholder="Ex. Recueil des lois du serveur"></div>
+  </div>
+  <label for="b-desc">Description (facultative)</label>
+  <input id="b-desc" type="text">
+</section>
+
+<section class="panel">
+  <h2>2. Le texte</h2>
+  <label for="file">Charger un fichier texte (.txt)</label>
+  <input id="file" type="file" accept=".txt,text/plain">
+  <label for="src">… ou coller le texte ici</label>
+  <textarea id="src" spellcheck="false"></textarea>
+  <div class="row" style="grid-template-columns: 1fr 1fr; margin-top:.4rem">
+    <div>
+      <label for="split">Chaque loi correspond à un…</label>
+      <select id="split">
+        <option value="livre">Livre (LIVRE I — …)</option>
+        <option value="titre">Titre (TITRE I — …)</option>
+        <option value="chapitre">Chapitre (Chapitre I — …)</option>
+        <option value="article">Article (Article 1 — …)</option>
+      </select>
+    </div>
+    <div>
+      <label for="pre-title">Titre du préambule</label>
+      <input id="pre-title" type="text" value="Préambule">
+    </div>
+  </div>
+  <label class="inline"><input type="checkbox" id="pre" checked> Le texte avant la première division est un préambule</label>
+  <p class="hint">Les divisions plus petites deviennent des titres (<code>#</code>) et sous-titres (<code>##</code>) dans le texte de chaque loi. Les puces • deviennent des listes, les tableaux (colonnes séparées par une tabulation) sont conservés.</p>
+  <div class="actions"><button class="btn" id="convert" type="button">Convertir</button></div>
+</section>
+
+<section class="panel hidden" id="preview-box">
+  <h2>3. Aperçu</h2>
+  <div id="warnings"></div>
+  <table><thead><tr><th>Référence</th><th>Titre</th><th>Mots</th><th>Titres</th></tr></thead><tbody id="preview"></tbody></table>
+  <div class="actions"><button class="btn" id="add" type="button">Ajouter au fichier final</button></div>
+</section>
+
+<section class="panel">
+  <h2>4. Fichier final</h2>
+  <div id="added"><p class="hint">Aucun livre ajouté pour le moment. Vous pouvez en ajouter plusieurs avant d’exporter.</p></div>
+  <textarea id="out" readonly spellcheck="false" style="min-height:180px"></textarea>
+  <div class="actions">
+    <button class="btn" id="copy" type="button" disabled>Copier</button>
+    <button class="btn secondary" id="download" type="button" disabled>Télécharger (.txt)</button>
+  </div>
+  <p class="hint">Sur le site, ouvrez la page <strong>Import</strong> (compte administrateur), chargez ce fichier, puis cliquez sur « Analyser » et « Importer ».</p>
+</section>
+</main>
+<script>
+// --- logique ---
+const LEVELS = ["livre", "titre", "chapitre", "article"];
+const NAMES = { livre: "Livre", titre: "Titre", chapitre: "Chapitre", article: "Article" };
+const RE = LEVELS.map((kw) => new RegExp("^" + kw + "\\s+([IVXLCDM]+|\\d+[a-z]?|premier|première|unique)\\b\\s*[—–:.\\-]+\\s*(.*)$", "i"));
+
+function classify(line) {
+  for (let i = 0; i < RE.length; i++) {
+    const m = line.match(RE[i]);
+    if (m) return { level: i, num: /^\d/.test(m[1]) || /^[ivxlcdm]+$/i.test(m[1]) ? m[1].toUpperCase() : m[1], rest: m[2].trim() };
+  }
+  return null;
+}
+const clean = (t) => String(t || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+const words = (t) => (t.match(/\S+/g) || []).length;
+
+function convert(raw, o) {
+  const lines = raw.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").split("\n").map((l) => l.replace(/[ \t]+$/, ""));
+  const split = LEVELS.indexOf(o.split);
+  const laws = [], warnings = [], pre = [];
+  let cur = null, ignored = 0;
+  for (const line of lines) {
+    const h = classify(line.trim());
+    if (h && h.level === split) {
+      const number = NAMES[LEVELS[split]] + " " + h.num;
+      cur = { number, title: h.rest || number, body: [] };
+      laws.push(cur);
+      continue;
+    }
+    if (!cur) { pre.push(line); continue; }
+    if (h && h.level < split) { ignored++; continue; }
+    if (h && h.level > split) { cur.body.push((h.level - split === 1 ? "# " : "## ") + line.trim()); continue; }
+    let l = line.replace(/^\s*[•·▪●◦–]\s+/, "- ").replace(/^\s*-\s+/, "- ");
+    if (/^@(livre|loi)\b/i.test(l)) l = " " + l;   // évite de confondre avec une commande d'import
+    cur.body.push(l);
+  }
+  // texte avant la première division
+  const preText = pre.filter((l, i) => !(i < 3 && /^\s*pr[ée]ambule\s*$/i.test(l))).join("\n").trim();
+  if (preText) {
+    if (o.pre) laws.unshift({ number: o.preTitle || "Préambule", title: o.preTitle || "Préambule", body: preText.split("\n") });
+    else warnings.push("Le texte placé avant la première division (" + words(preText) + " mots) a été ignoré.");
+  }
+  if (ignored) warnings.push(ignored + " intitulé(s) d'un niveau supérieur ont été ignorés (ils ne correspondent à aucune loi).");
+  if (!laws.length && raw.trim()) {
+    warnings.push("Aucune division « " + NAMES[o.split] + " » trouvée : tout le texte est importé comme une seule loi.");
+    laws.push({ number: "1", title: o.title || "Texte", body: lines });
+  }
+  for (const l of laws) {
+    l.number = clean(l.number); l.title = clean(l.title);
+    l.text = l.body.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    l.words = words(l.text);
+    l.headings = (l.text.match(/^##? /gm) || []).length;
+    if (!l.text) warnings.push("La loi « " + l.number + " » est vide.");
+    if (l.text.length >= 100000) warnings.push("La loi « " + l.number + " » dépasse 100 000 caractères : le site la refusera.");
+  }
+  return { laws, warnings };
+}
+
+function toBlock(book, laws) {
+  let head = "@livre " + book.order + " | " + clean(book.title);
+  if (clean(book.description)) head += " | " + clean(book.description);
+  return head + "\n" + laws.map((l) => "@loi " + l.number + " | " + l.title + "\n" + l.text + "\n").join("\n");
+}
+// --- interface ---
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let current = null; const added = [];
+
+  $("file").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) $("src").value = await f.text(); });
+  $("convert").onclick = () => {
+    const book = { order: Number($("b-order").value) || 1, title: $("b-title").value, description: $("b-desc").value };
+    if (!clean(book.title)) { alert("Indiquez le titre du livre."); return; }
+    if (!$("src").value.trim()) { alert("Collez ou chargez un texte."); return; }
+    const res = convert($("src").value, { split: $("split").value, pre: $("pre").checked, preTitle: $("pre-title").value, title: book.title });
+    current = { book, laws: res.laws };
+    $("warnings").innerHTML = res.warnings.map((w) => '<div class="warn">' + esc(w) + "</div>").join("");
+    $("preview").innerHTML = res.laws.map((l) => "<tr><td>" + esc(l.number) + "</td><td>" + esc(l.title) + "</td><td>" + l.words + "</td><td>" + l.headings + "</td></tr>").join("");
+    $("preview-box").classList.remove("hidden");
+    $("add").disabled = !res.laws.length;
+  };
+  function refresh() {
+    $("added").innerHTML = added.length ? added.map((b, i) => '<div class="book-item"><span><span class="tag">Livre ' + esc(b.order) + "</span> " + esc(b.title) +
+      ' <span class="hint">· ' + b.count + ' loi(s)</span></span><button class="btn secondary" data-i="' + i + '" type="button">Retirer</button></div>').join("")
+      : '<p class="hint">Aucun livre ajouté pour le moment. Vous pouvez en ajouter plusieurs avant d’exporter.</p>';
+    $("out").value = added.map((b) => b.block).join("\n");
+    $("copy").disabled = $("download").disabled = !added.length;
+    $("added").querySelectorAll("button").forEach((b) => b.onclick = () => { added.splice(Number(b.dataset.i), 1); refresh(); });
+  }
+  $("add").onclick = () => {
+    if (!current) return;
+    added.push({ order: current.book.order, title: clean(current.book.title), count: current.laws.length, block: toBlock(current.book, current.laws) });
+    current = null; $("preview-box").classList.add("hidden");
+    $("src").value = ""; $("b-title").value = ""; $("b-desc").value = ""; $("b-order").value = added.length + 1;
+    refresh(); window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  };
+  $("copy").onclick = async () => { await navigator.clipboard.writeText($("out").value); $("copy").textContent = "Copié ✓"; setTimeout(() => ($("copy").textContent = "Copier"), 1500); };
+  $("download").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([$("out").value], { type: "text/plain;charset=utf-8" }));
+    a.download = "lois-a-importer.txt"; a.click(); URL.revokeObjectURL(a.href);
+  };
+}
+</script>
+</body></html>

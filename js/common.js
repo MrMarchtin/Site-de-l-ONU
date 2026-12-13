@@ -164,6 +164,7 @@ function renderChrome(user, profile) {
     const lo = $("#logout");
     if (lo) lo.onclick = async () => { await signOut(auth); location.href = "index.html"; };
     const btn = $("#lois-btn"), menu = $("#lois-menu");
+    btn.addEventListener("pointerenter", () => { booksMenu(); }, { once: true });
     btn.onclick = async (e) => {
       e.stopPropagation();
       if (!menu.classList.contains("hidden")) { closeMenu(); return; }
@@ -188,14 +189,37 @@ export function guard(user, profile, roles) {
   return true;
 }
 
-export function onReady(cb) {
+// Session mémorisée pour afficher tout de suite le bon bandeau, avant la réponse de Firebase
+const readSession = () => { try { return JSON.parse(localStorage.getItem("onu-session") || "null"); } catch (e) { return null; } };
+const writeSession = (profile) => {
+  try {
+    if (profile) localStorage.setItem("onu-session", JSON.stringify({ pseudo: profile.pseudo, role: profile.role }));
+    else localStorage.removeItem("onu-session");
+  } catch (e) { /* ignore */ }
+};
+
+let settled = false, resolveAuth;
+export const authReady = new Promise((r) => { resolveAuth = r; });
+
+// eager : true -> la page charge ses données tout de suite, sans attendre la connexion
+// (le callback reçoit alors la promesse authReady pour récupérer l'utilisateur plus tard)
+export function onReady(cb, { eager = false } = {}) {
+  const cached = readSession();
+  renderChrome(cached ? { cached: true } : null, cached);
+
+  const run = async (user, profile) => {
+    try { await cb(user, profile, authReady); }
+    catch (e) { console.error(e); toast(authError(e), "error"); }
+  };
+
   if (!configured) {
-    renderChrome(null, null);
     const main = $("#main");
     if (main) main.insertAdjacentHTML("afterbegin",
       '<div class="notice warn">Le site n’est pas encore relié à Firebase. Renseignez <code>js/firebase-config.js</code>.</div>');
     return;
   }
+  if (eager) run(null, null);
+
   onAuthStateChanged(auth, async (user) => {
     let profile = null;
     if (user) {
@@ -205,8 +229,9 @@ export function onReady(cb) {
       } catch (e) { console.error(e); }
     }
     renderChrome(user, profile);
-    try { await cb(user, profile); }
-    catch (e) { console.error(e); toast(authError(e), "error"); }
+    writeSession(user ? profile : null);
+    if (!settled) { settled = true; resolveAuth({ user, profile }); }
+    if (!eager) await run(user, profile);
   });
 }
 
@@ -217,4 +242,5 @@ export async function submitFactionRequest(uid, pseudo, { name, description, pro
   });
 }
 
-initParticles();
+if (document.readyState === "complete") initParticles();
+else window.addEventListener("load", () => setTimeout(initParticles, 50));

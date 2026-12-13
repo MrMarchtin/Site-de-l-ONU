@@ -47,7 +47,11 @@ export function initParticles() {
     ctx.globalAlpha = 1;
   }
 
-  function step() {
+  let last = 0;
+  function step(t) {
+    raf = requestAnimationFrame(step);
+    if (t - last < 33) return;
+    last = t;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
       p.x += p.vx + Math.sin(p.a) * 0.12;
@@ -56,7 +60,6 @@ export function initParticles() {
       if (p.y < -10 || p.x < -10 || p.x > w + 10) parts[i] = spawn(false);
     }
     draw();
-    raf = requestAnimationFrame(step);
   }
 
   window.addEventListener("resize", resize);

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Faction — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Faction — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -8,7 +8,7 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, serverTimestamp } from "./js/firebase.js";
+import { db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, serverTimestamp, countDocs } from "./js/firebase.js";
 import { onReady, qs, esc, fmtDate, toast, authError, renderLaw, safeImg, $ } from "./js/common.js";
 import { ROMAN, progressInfo } from "./js/levels.js";
 import { FACTION_AUTO, FACTION_SPECIAL, resolveBadges, badgeGridHtml } from "./js/badges.js";
@@ -17,20 +17,22 @@ const fid = qs("id");
 const byDate = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
 const rankText = (n) => (n === 1 ? "1er" : n + "e");
 
-onReady(async (user, profile) => {
+onReady(async (_u, _p, authP) => {
   const snap = fid ? await getDoc(doc(db, "factions", fid)) : null;
   if (!snap || !snap.exists()) { $("#faction").innerHTML = '<div class="notice">Cette faction n’existe pas.</div>'; return; }
   const f = snap.data();
   document.title = f.name + " — ONU";
 
-  const [allSnap, postsSnap, conqSnap] = await Promise.all([
-    getDocs(collection(db, "factions")),
-    getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
-    getDocs(query(collection(db, "conquests"), where("factionId", "==", fid)))
-  ]);
   const pts = (x) => Number(x.points) || 0;
-  const all = allSnap.docs.map(d => d.data());
-  const rank = 1 + all.filter(x => pts(x) > pts(f)).length;
+  const [above, total, postsSnap, conqSnap, session] = await Promise.all([
+    countDocs(query(collection(db, "factions"), where("points", ">", pts(f)))).catch(() => null),
+    countDocs(collection(db, "factions")).catch(() => null),
+    getDocs(query(collection(db, "posts"), where("factionId", "==", fid))),
+    getDocs(query(collection(db, "conquests"), where("factionId", "==", fid))),
+    authP
+  ]);
+  const { user, profile } = session;
+  const rank = above === null ? null : 1 + above;
   const posts = postsSnap.docs.map(d => d.data()).sort(byDate);
   const allConquests = conqSnap.docs.map(d => d.data()).sort(byDate);
   const conquests = allConquests.slice(0, 10);
@@ -64,7 +66,7 @@ onReady(async (user, profile) => {
         <div class="f-hero-inner">
           <div class="pills">
             <span class="lv-badge ${"lv" + lv.n}">Niveau ${ROMAN[lv.n]} · ${esc(lv.name)}</span>
-            <span class="pill"><span class="rank">${rankText(rank)}</span> sur ${all.length} au classement</span>
+            ${rank && total ? `<span class="pill"><span class="rank">${rankText(rank)}</span> sur ${total} au classement</span>` : ""}
             <span class="pill">${sup.size} soutien(s)</span>
           </div>
           <div class="f-title-row">
@@ -128,6 +130,6 @@ onReady(async (user, profile) => {
     };
   }
   await render();
-});
+}, { eager: true });
 </script>
 </body></html>

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css"><title>Joueurs — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Joueurs — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
   <h1 class="page-title">Les joueurs</h1>
   <p class="lead">Les citoyens inscrits sur le site. Cliquez sur un joueur pour voir son profil, ses badges et les factions qu’il soutient.</p>
   <input id="search" type="text" placeholder="Rechercher un pseudo…" aria-label="Rechercher un joueur" style="max-width:360px;margin:.6rem 0 1.2rem">
-  <div id="players" class="grid"></div>
+  <div id="players" class="grid"><div class="skeleton" style="min-height:90px"></div><div class="skeleton" style="min-height:90px"></div><div class="skeleton" style="min-height:90px"></div></div>
   <p class="hint" id="note"></p>
 </main>
 <footer id="site-footer"></footer>
@@ -35,6 +35,6 @@ onReady(async () => {
   }
   $("#search").addEventListener("input", render);
   render();
-});
+}, { eager: true });
 </script>
 </body></html>
