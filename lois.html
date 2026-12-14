@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Les lois — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Les lois — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -9,25 +9,24 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, collection, getDocs, query, orderBy } from "./js/firebase.js";
-import { onReady, esc, byPosition } from "./js/common.js";
+import { selectDocs } from "./js/firebase.js";
+import { onReady, esc, byPosition, $ } from "./js/common.js";
 
 onReady(async () => {
-  const [bs, ls] = await Promise.all([
-    getDocs(query(collection(db, "books"), orderBy("order"))),
-    getDocs(collection(db, "laws"))
+  const [books, laws] = await Promise.all([
+    selectDocs("books", ["order", "title", "description"], { orderBy: "order" }),
+    selectDocs("laws", ["bookId", "number", "title", "position"])
   ]);
   const byBook = {};
-  ls.docs.forEach(d => { const l = { id: d.id, ...d.data() }; (byBook[l.bookId] ||= []).push(l); });
-  document.getElementById("toc").innerHTML = bs.empty ? '<p class="empty">Aucun livre publié pour le moment.</p>' : bs.docs.map(d => {
-    const b = d.data();
-    const laws = (byBook[d.id] || []).sort(byPosition);
+  laws.forEach(l => (byBook[l.bookId] ||= []).push(l));
+  $("#toc").innerHTML = books.length ? books.map(b => {
+    const ls = (byBook[b.id] || []).sort(byPosition);
     return `<section>
-      <h2><span class="titre">Livre ${esc(b.order)}</span><a href="livre.html?id=${d.id}" style="text-decoration:none;color:inherit">${esc(b.title)}</a></h2>
+      <h2><span class="titre">Livre ${esc(b.order)}</span><a href="livre.html?id=${esc(b.id)}" style="text-decoration:none;color:inherit">${esc(b.title)}</a></h2>
       <p class="lead">${esc(b.description)}</p>
-      <ul class="toc">${laws.length ? laws.map(l => `<li><a href="loi.html?id=${l.id}"><span class="ref">${esc(l.number)}</span> ${esc(l.title)}</a></li>`).join("") : '<li class="empty">Aucune loi dans ce livre.</li>'}</ul>
+      <ul class="toc">${ls.length ? ls.map(l => `<li><a href="loi.html?id=${esc(l.id)}"><span class="ref">${esc(l.number)}</span> ${esc(l.title)}</a></li>`).join("") : '<li class="empty">Aucune loi dans ce livre.</li>'}</ul>
     </section>`;
-  }).join("");
+  }).join("") : '<p class="empty">Aucun livre publié pour le moment.</p>';
 }, { eager: true });
 </script>
 </body></html>

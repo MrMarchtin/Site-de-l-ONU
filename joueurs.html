@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Joueurs — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Joueurs — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -11,23 +11,23 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
+import { selectDocs } from "./js/firebase.js";
 import { onReady, esc, safeImg, $ } from "./js/common.js";
 import { roleBadgeHtml } from "./js/badges.js";
 
-const LIMIT = 60;
+const LIMIT = 100;
 onReady(async () => {
-  const snap = await getDocs(query(collection(db, "profiles"), orderBy("pseudo"), limit(LIMIT)));
-  const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const list = await selectDocs("profiles", ["pseudo", "role", "avatarImg", "factionName"], { orderBy: "pseudo", limit: LIMIT });
   function render() {
     const q = $("#search").value.trim().toLowerCase();
     const shown = list.filter(p => (p.pseudo || "").toLowerCase().includes(q));
     $("#players").innerHTML = shown.length ? shown.map(p => {
       const av = safeImg(p.avatarImg);
-      return `<a class="card dir-card" href="profil.html?id=${p.id}">
-        <span class="dir-avatar"><span>${esc((p.pseudo || "?").slice(0, 1).toUpperCase())}</span>${av
-          ? `<img src="${esc(av)}" alt="">`
-          : `<img class="mc" src="https://minotar.net/helm/${encodeURIComponent(p.pseudo || "")}/64.png" alt="" loading="lazy" onerror="this.remove()">`}</span>
+      const img = av
+        ? `<img src="${esc(av)}" alt="" width="56" height="56" decoding="async">`
+        : `<img class="mc" src="https://minotar.net/helm/${encodeURIComponent(p.pseudo || "")}/56.png" alt="" width="56" height="56" loading="lazy" decoding="async" onerror="this.remove()">`;
+      return `<a class="card dir-card" href="profil.html?id=${esc(p.id)}">
+        <span class="dir-avatar"><span>${esc((p.pseudo || "?").slice(0, 1).toUpperCase())}</span>${img}</span>
         <span class="dir-info"><strong>${esc(p.pseudo)}</strong>${roleBadgeHtml(p.role)}${p.factionName ? `<span class="meta">${esc(p.factionName)}</span>` : ""}</span>
       </a>`;
     }).join("") : '<p class="empty">Aucun joueur trouvé.</p>';

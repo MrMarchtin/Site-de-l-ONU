@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>ONU — Journal officiel du serveur</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>ONU — Journal officiel du serveur</title></head>
 <body>
 <header id="site-header"></header>
 <section class="hero"><div class="container">
@@ -23,40 +23,25 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
-import { onReady, esc, fmtDate } from "./js/common.js";
+import { selectDocs } from "./js/firebase.js";
+import { onReady, esc, fmtDate, $ } from "./js/common.js";
 
 onReady(async () => {
-  const [bs, ls, ps] = await Promise.all([
-    getDocs(query(collection(db, "books"), orderBy("order"))),
-    getDocs(query(collection(db, "laws"), orderBy("createdAt", "desc"), limit(6))),
-    getDocs(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(6)))
+  const [books, laws, posts] = await Promise.all([
+    selectDocs("books", ["order", "title", "description"], { orderBy: "order" }),
+    selectDocs("laws", ["number", "title", "bookTitle", "createdAt"], { orderBy: "createdAt", desc: true, limit: 6 }),
+    selectDocs("posts", ["title", "factionId", "factionName", "createdAt"], { orderBy: "createdAt", desc: true, limit: 6 })
   ]);
-
-  document.getElementById("books").innerHTML = bs.empty
-    ? '<p class="empty">Aucun livre publié pour le moment.</p>'
-    : bs.docs.map(d => { const b = d.data(); return `
-      <a class="card" href="livre.html?id=${d.id}">
-        <span class="ref">Livre ${esc(b.order)}</span>
-        <h3>${esc(b.title)}</h3>
-        <p>${esc(b.description)}</p>
-      </a>`; }).join("");
-
-  document.getElementById("latest-laws").innerHTML = ls.empty
-    ? '<p class="empty">Aucune loi publiée pour le moment.</p>'
-    : ls.docs.map(d => { const l = d.data(); return `
-      <div class="row">
-        <a href="loi.html?id=${d.id}"><h3>${esc(l.number)} — ${esc(l.title)}</h3></a>
-        <p class="meta">${esc(l.bookTitle)} · publiée le ${fmtDate(l.createdAt)}</p>
-      </div>`; }).join("");
-
-  document.getElementById("latest-posts").innerHTML = ps.empty
-    ? '<p class="empty">Aucune annonce pour le moment.</p>'
-    : ps.docs.map(d => { const p = d.data(); return `
-      <div class="row">
-        <a href="faction.html?id=${esc(p.factionId)}"><h3>${esc(p.title)}</h3></a>
-        <p class="meta">${esc(p.factionName)} · ${fmtDate(p.createdAt)}</p>
-      </div>`; }).join("");
+  $("#books").innerHTML = books.length ? books.map(b => `
+    <a class="card" href="livre.html?id=${esc(b.id)}">
+      <span class="ref">Livre ${esc(b.order)}</span><h3>${esc(b.title)}</h3><p>${esc(b.description)}</p>
+    </a>`).join("") : '<p class="empty">Aucun livre publié pour le moment.</p>';
+  $("#latest-laws").innerHTML = laws.length ? laws.map(l => `
+    <div class="row"><a href="loi.html?id=${esc(l.id)}"><h3>${esc(l.number)} — ${esc(l.title)}</h3></a>
+    <p class="meta">${esc(l.bookTitle)} · publiée le ${fmtDate(l.createdAt)}</p></div>`).join("") : '<p class="empty">Aucune loi publiée pour le moment.</p>';
+  $("#latest-posts").innerHTML = posts.length ? posts.map(p => `
+    <div class="row"><a href="faction.html?id=${esc(p.factionId)}"><h3>${esc(p.title)}</h3></a>
+    <p class="meta">${esc(p.factionName)} · ${fmtDate(p.createdAt)}</p></div>`).join("") : '<p class="empty">Aucune annonce pour le moment.</p>';
 }, { eager: true });
 </script>
 </body></html>

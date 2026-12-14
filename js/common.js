@@ -1,8 +1,7 @@
 import {
   auth, db, configured, onAuthStateChanged, signOut,
-  doc, getDoc, getDocs, addDoc, collection, query, orderBy, serverTimestamp
+  doc, getDoc, addDoc, collection, serverTimestamp, selectDocs
 } from "./firebase.js";
-import { initParticles } from "./particles.js";
 
 export const ROLES = {
   joueur: "Joueur",
@@ -97,26 +96,33 @@ export const byPosition = (a, b) =>
 
 export const wordCount = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
 
-const EMBLEM = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7db4ff"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs><circle cx="20" cy="20" r="17" fill="none" stroke="url(#eg)" stroke-width="2.2"/><ellipse cx="20" cy="20" rx="7.5" ry="17" fill="none" stroke="url(#eg)" stroke-width="1.6"/><path d="M3.5 20h33M6 11.5h28M6 28.5h28" stroke="url(#eg)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+const EMBLEM = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#0b2a5b"/></linearGradient></defs><circle cx="20" cy="20" r="17" fill="none" stroke="url(#eg)" stroke-width="2.2"/><ellipse cx="20" cy="20" rx="7.5" ry="17" fill="none" stroke="url(#eg)" stroke-width="1.6"/><path d="M3.5 20h33M6 11.5h28M6 28.5h28" stroke="url(#eg)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
 
 let booksMenuHtml = null;
+const menuHtml = (books) => `<a href="lois.html">Tous les livres</a>` +
+  books.map((b) => `<a href="livre.html?id=${esc(b.id)}">Livre ${esc(b.order)} — ${esc(b.title)}</a>`).join("");
+
+async function refreshBooks() {
+  try {
+    const books = await selectDocs("books", ["order", "title"], { orderBy: "order" });
+    try { localStorage.setItem("onu-books", JSON.stringify({ t: Date.now(), books })); } catch (e) { /* ignore */ }
+    booksMenuHtml = menuHtml(books);
+    const m = $("#lois-menu");
+    if (m && !m.classList.contains("hidden")) m.innerHTML = booksMenuHtml;
+  } catch (e) { if (!booksMenuHtml) booksMenuHtml = menuHtml([]); }
+  return booksMenuHtml;
+}
+// Menu des lois : affiché depuis la mémoire du navigateur, mis à jour en arrière-plan
 async function booksMenu() {
   if (booksMenuHtml) return booksMenuHtml;
-  let books = null;
-  try {
-    const c = JSON.parse(sessionStorage.getItem("onu-books") || "null");
-    if (c && Date.now() - c.t < 300000) books = c.books;
-  } catch (e) { /* ignore */ }
-  if (!books) {
-    try {
-      const s = await getDocs(query(collection(db, "books"), orderBy("order")));
-      books = s.docs.map((d) => ({ id: d.id, order: d.data().order, title: d.data().title }));
-      try { sessionStorage.setItem("onu-books", JSON.stringify({ t: Date.now(), books })); } catch (e) { /* ignore */ }
-    } catch (e) { books = []; }
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem("onu-books") || "null"); } catch (e) { /* ignore */ }
+  if (cached && Array.isArray(cached.books)) {
+    booksMenuHtml = menuHtml(cached.books);
+    if (Date.now() - cached.t > 300000) refreshBooks();
+    return booksMenuHtml;
   }
-  booksMenuHtml = `<a href="lois.html">Tous les livres</a>` +
-    books.map((b) => `<a href="livre.html?id=${esc(b.id)}">Livre ${esc(b.order)} — ${esc(b.title)}</a>`).join("");
-  return booksMenuHtml;
+  return refreshBooks();
 }
 
 function closeMenu() {
@@ -164,8 +170,7 @@ function renderChrome(user, profile) {
         <span class="emblem">${EMBLEM}</span>
         <span class="brand-text"><strong>Organisation des Nations Unies</strong><small>Journal officiel du serveur</small></span>
       </a>
-      <nav aria-label="Navigation principale">${nav.join("")}</nav>
-      <div class="auth">${auth_}</div>
+      <nav aria-label="Navigation principale">${nav.join("")}<div class="auth">${auth_}</div></nav>
     </div>`;
     const btn = $("#lois-btn"), menu = $("#lois-menu");
     btn.addEventListener("pointerenter", () => { booksMenu(); }, { once: true });
@@ -222,6 +227,7 @@ export function onReady(cb, { eager = false } = {}) {
       '<div class="notice warn">Le site n’est pas encore relié à Firebase. Renseignez <code>js/firebase-config.js</code>.</div>');
     return;
   }
+  setTimeout(() => { booksMenu(); }, 1500);   // prépare le menu « Lois » pendant que la page s'affiche
   if (eager) run(null, null);
 
   onAuthStateChanged(auth, async (user) => {
@@ -249,8 +255,6 @@ export async function submitFactionRequest(uid, pseudo, { name, description, pro
   });
 }
 
-if (document.readyState === "complete") initParticles();
-else window.addEventListener("load", () => setTimeout(initParticles, 50));
 
 // Déconnexion (accessible depuis « Mon compte »)
 export async function logout() {

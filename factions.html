@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Factions — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Factions — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -9,34 +9,29 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, collection, getDocs, query, where, countDocs } from "./js/firebase.js";
-import { onReady, esc, safeImg } from "./js/common.js";
+import { db, collection, query, where, countDocs, selectDocs } from "./js/firebase.js";
+import { onReady, esc, safeImg, $ } from "./js/common.js";
 import { ROMAN, levelFor } from "./js/levels.js";
 
-
 onReady(async () => {
-  const fs = await getDocs(collection(db, "factions"));
-  const list = fs.docs.map(d => ({ id: d.id, ...d.data(), points: Number(d.data().points) || 0 }))
+  const docs = await selectDocs("factions", ["name", "points", "members", "bannerUrl", "bannerImg", "logoImg"]);
+  const list = docs.map(f => ({ ...f, points: Number(f.points) || 0 }))
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "fr"));
   const counts = await Promise.all(list.map(f =>
     countDocs(query(collection(db, "supporters"), where("factionId", "==", f.id))).catch(() => 0)));
-  const count = {};
-  list.forEach((f, i) => { count[f.id] = counts[i]; });
-  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-  document.getElementById("factions").innerHTML = list.length ? list.map(f => {
+  $("#factions").innerHTML = list.length ? list.map((f, i) => {
     const lv = levelFor(f.points);
     const banner = safeImg(f.bannerImg) || safeImg(f.bannerUrl);
     const logo = safeImg(f.logoImg);
-    const players = (f.members || []).length;
-    const supporters = count[f.id] || 0;
-    return `<a class="faction-card lv${lv.n}" href="faction.html?id=${f.id}">
+    const players = (f.members || []).length, supporters = counts[i];
+    return `<a class="faction-card lv${lv.n}" href="faction.html?id=${esc(f.id)}">
       <div class="fc-banner">
-        ${banner ? `<img src="${esc(banner)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+        ${banner ? `<img src="${esc(banner)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}
         <span class="fc-initial">${esc((f.name || "?").slice(0, 1).toUpperCase())}</span>
         <span class="lv-badge fc-level">Niveau ${ROMAN[lv.n]} · ${esc(lv.name)}</span>
       </div>
       <div class="fc-body">
-        <div class="fc-title">${logo ? `<img class="fc-logo" src="${esc(logo)}" alt="">` : ""}<h3>${esc(f.name)}</h3></div>
+        <div class="fc-title">${logo ? `<img class="fc-logo" src="${esc(logo)}" alt="" width="46" height="46" decoding="async">` : ""}<h3>${esc(f.name)}</h3></div>
         <div class="fc-stats">
           <div><strong>${players}</strong><span>${players > 1 ? "joueurs" : "joueur"}</span></div>
           <div><strong>${supporters}</strong><span>${supporters > 1 ? "soutiens" : "soutien"}</span></div>

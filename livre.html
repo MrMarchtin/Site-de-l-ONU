@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Livre des lois — ONU</title></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Livre des lois — ONU</title></head>
 <body>
 <header id="site-header"></header>
 <main class="container" id="main">
@@ -9,26 +9,27 @@
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
-import { db, doc, getDoc, getDocs, collection, query, where } from "./js/firebase.js";
-import { onReady, qs, esc, fmtDate, wordCount, byPosition, $ } from "./js/common.js";
+import { db, doc, getDoc, selectDocs } from "./js/firebase.js";
+import { onReady, qs, esc, fmtDate, byPosition, $ } from "./js/common.js";
 
 onReady(async () => {
   const id = qs("id");
-  const snap = id ? await getDoc(doc(db, "books", id)) : null;
-  if (!snap || !snap.exists()) { $("#book").innerHTML = '<div class="notice">Ce livre n’existe pas.</div>'; return; }
+  const [snap, laws] = await Promise.all([
+    id ? getDoc(doc(db, "books", id)) : null,
+    id ? selectDocs("laws", ["number", "title", "summary", "createdAt", "updatedAt", "position"], { where: ["bookId", id] }) : []
+  ]);
+  if (!snap || !snap.exists()) { $("#book").innerHTML = '<div class="notice">Ce livre n’existe pas.</div>'; $("#laws").innerHTML = ""; return; }
   const b = snap.data();
   document.title = b.title + " — ONU";
   $("#book").innerHTML = `<span class="ref">Livre ${esc(b.order)}</span><h1>${esc(b.title)}</h1><p class="lead">${esc(b.description)}</p>`;
-
-  const ls = await getDocs(query(collection(db, "laws"), where("bookId", "==", id)));
-  const laws = ls.docs.map(d => ({ id: d.id, ...d.data() })).sort(byPosition);
+  laws.sort(byPosition);
   $("#laws").innerHTML = laws.length ? laws.map(l => `
     <article class="row">
       <span class="ref">${esc(l.number)}</span>
-      <h3><a href="loi.html?id=${l.id}">${esc(l.title)}</a></h3>
+      <h3><a href="loi.html?id=${esc(l.id)}">${esc(l.title)}</a></h3>
       ${l.summary ? `<p class="prewrap">${esc(l.summary)}</p>` : ""}
-      <p class="meta">Publiée le ${fmtDate(l.createdAt)}${l.updatedAt ? " · modifiée le " + fmtDate(l.updatedAt) : ""} · environ ${wordCount(l.content)} mots</p>
-      <div class="actions"><a class="btn small" href="loi.html?id=${l.id}">Lire la loi</a></div>
+      <p class="meta">Publiée le ${fmtDate(l.createdAt)}${l.updatedAt ? " · modifiée le " + fmtDate(l.updatedAt) : ""}</p>
+      <div class="actions"><a class="btn small" href="loi.html?id=${esc(l.id)}">Lire la loi</a></div>
     </article>`).join("") : '<p class="empty">Aucune loi dans ce livre pour le moment.</p>';
 }, { eager: true });
 </script>
