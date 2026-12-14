@@ -96,7 +96,7 @@ export const byPosition = (a, b) =>
 
 export const wordCount = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
 
-const EMBLEM = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#0b2a5b"/></linearGradient></defs><circle cx="20" cy="20" r="17" fill="none" stroke="url(#eg)" stroke-width="2.2"/><ellipse cx="20" cy="20" rx="7.5" ry="17" fill="none" stroke="url(#eg)" stroke-width="1.6"/><path d="M3.5 20h33M6 11.5h28M6 28.5h28" stroke="url(#eg)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+const EMBLEM = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#009edb"/><stop offset="1" stop-color="#00587d"/></linearGradient></defs><circle cx="20" cy="20" r="17" fill="none" stroke="url(#eg)" stroke-width="2.2"/><ellipse cx="20" cy="20" rx="7.5" ry="17" fill="none" stroke="url(#eg)" stroke-width="1.6"/><path d="M3.5 20h33M6 11.5h28M6 28.5h28" stroke="url(#eg)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
 
 let booksMenuHtml = null;
 const menuHtml = (books) => `<a href="lois.html">Tous les livres</a>` +
