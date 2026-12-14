@@ -56,7 +56,7 @@ onReady(async (_u, _p, authP) => {
   const [, session] = await Promise.all([load(), authP]);
   const profile = session.profile;
   uid = session.user && session.user.uid; me = profile;
-  canEdit = !!profile && (profile.role === "juge" || profile.role === "admin");
+  canEdit = !!profile && (profile.role === "juge" || profile.role === "jugechef" || profile.role === "admin");
   if (!canEdit) return;
   $("#judge-nav").innerHTML = '<nav class="subnav" aria-label="Espace judiciaire"><a href="juge.html">Livres et lois</a><a href="annonces.html" aria-current="page">Annonces</a><a href="import.html">Import</a><a href="convertisseur.html">Convertisseur</a></nav>';
   $("#editor").classList.remove("hidden");

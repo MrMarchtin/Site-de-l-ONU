@@ -192,9 +192,9 @@ async function approve(id) {
   const batch = writeBatch(db);
   batch.set(fref, { name: r.factionName, description: r.description || "", leaderUid: r.uid, leaderPseudo: u.pseudo, points: 0, members: [u.pseudo], bannerUrl: "", history: "", createdAt: serverTimestamp() });
   batch.update(doc(db, "factionRequests", id), { status: "approved", factionId: fref.id, reviewedAt: serverTimestamp() });
-  batch.update(doc(db, "users", r.uid), { factionId: fref.id, ...(u.role === "joueur" ? { role: "chef" } : {}) });
+  batch.update(doc(db, "users", r.uid), { factionId: fref.id, ...(u.role === "joueur" ? { role: "chef" } : u.role === "juge" ? { role: "jugechef" } : {}) });
   await batch.commit();
-  await mirrorProfile(r.uid, u.pseudo, u.role === "joueur" ? "chef" : u.role, fref.id, r.factionName);
+  await mirrorProfile(r.uid, u.pseudo, u.role === "joueur" ? "chef" : u.role === "juge" ? "jugechef" : u.role, fref.id, r.factionName);
   toast("Faction créée, le demandeur en est le chef.", "ok");
 }
 
@@ -210,7 +210,7 @@ async function deleteFaction(fid) {
   const ops = [];
   [...posts.docs, ...conqs.docs, ...sups.docs].forEach(d => ops.push(deleteDoc(d.ref)));
   members.forEach(d => {
-    const role = d.data().role === "chef" ? "joueur" : d.data().role;
+    const old = d.data().role, role = old === "chef" ? "joueur" : old === "jugechef" ? "juge" : old;
     ops.push(updateDoc(d.ref, { factionId: null, role }));
     ops.push(mirrorProfile(d.id, d.data().pseudo, role, null, null));
   });

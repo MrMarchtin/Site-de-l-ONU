@@ -169,7 +169,7 @@ async function run() {
 }
 
 onReady(async (user, profile) => {
-  if (!guard(user, profile, ["juge", "admin"])) return;
+  if (!guard(user, profile, ["juge", "jugechef", "admin"])) return;
   currentUser = user;
   $("#file").addEventListener("change", async (e) => {
     const f = e.target.files[0];

@@ -43,7 +43,7 @@ onReady(async (_u, _p, authP) => {
   const logo = safeImg(f.logoImg);
   const supRef = user ? doc(db, "supporters", user.uid + "_" + fid) : null;
   const joinRef = user ? doc(db, "joinRequests", user.uid + "_" + fid) : null;
-  const canManage = profile && (profile.role === "admin" || (profile.role === "chef" && profile.factionId === fid));
+  const canManage = profile && (profile.role === "admin" || ((profile.role === "chef" || profile.role === "jugechef") && profile.factionId === fid));
 
   async function render() {
     const [sup, mine, jsnap] = await Promise.all([
@@ -54,7 +54,7 @@ onReady(async (_u, _p, authP) => {
     // demande pour rejoindre la faction
     const myPseudo = profile ? profile.pseudo : "";
     const isMember = !!myPseudo && members.some(m => String(m).toLowerCase() === myPseudo.toLowerCase());
-    const isLeader = !!profile && profile.role === "chef" && profile.factionId === fid;
+    const isLeader = !!profile && (profile.role === "chef" || profile.role === "jugechef") && profile.factionId === fid;
     const jr = jsnap && jsnap.exists() ? jsnap.data() : null;
     let joinHtml = "", joinDialog = "";
     if (user && profile && isMember) joinHtml = '<span class="pill">✓ Vous êtes membre</span>';

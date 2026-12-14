@@ -315,3 +315,7 @@ nav > a, nav > .dropdown, nav > .auth { align-self: center; }
 
 .sec-ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-right: .7rem; vertical-align: middle; background: var(--blue-l); color: var(--blue-dd); border-radius: 8px; }
 .sec-ico svg { display: block; }
+
+.three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.2rem; }
+@media (max-width: 1000px) { .three-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .three-col { grid-template-columns: 1fr; } }

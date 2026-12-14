@@ -53,7 +53,7 @@ import { onReady, guard, esc, fmtDate, toast, authError, $ } from "./js/common.j
 let books = [], laws = [];
 
 onReady(async (user, profile) => {
-  if (!guard(user, profile, ["juge", "admin"])) return;
+  if (!guard(user, profile, ["juge", "jugechef", "admin"])) return;
   await loadAll();
 
   $("#book-form").addEventListener("submit", async (e) => {

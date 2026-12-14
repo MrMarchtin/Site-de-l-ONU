@@ -6,6 +6,7 @@ export const ROLE_BADGES = {
   joueur: { name: "Citoyen", icon: "🪪", color: "#8fb0ff" },
   chef:   { name: "Chef de faction", icon: "👑", color: "#f2c14e" },
   juge:   { name: "Magistrat", icon: "⚖️", color: "#4aa8e8" },
+  jugechef: { name: "Magistrat & chef de faction", icon: "⚖️", color: "#0d9488" },
   admin:  { name: "Administrateur", icon: "🛡️", color: "#ff7a9c" }
 };
 

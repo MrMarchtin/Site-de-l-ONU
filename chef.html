@@ -70,7 +70,7 @@ import { wireImageInput, IMG } from "./js/images.js";
 const byDate = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
 
 onReady(async (user, profile) => {
-  if (!guard(user, profile, ["chef", "admin"])) return;
+  if (!guard(user, profile, ["chef", "jugechef", "admin"])) return;
   const fid = profile.role === "admin" ? (qs("id") || profile.factionId) : profile.factionId;
   if (!fid) {
     $("#main").innerHTML = '<div class="notice">Aucune faction sélectionnée. ' +
