@@ -13,23 +13,28 @@
 </div></section>
 <main class="container" id="main">
   <section id="livres">
-    <h2><span class="titre">Titre I</span>Les livres des lois</h2>
+    <h2><span class="sec-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg></span>Les livres des lois</h2>
     <div id="books" class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
   </section>
   <div class="two-col">
-    <section><h2><span class="titre">Titre II</span>Dernières lois</h2><div id="latest-laws" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div></section>
-    <section><h2><span class="titre">Titre III</span>Annonces</h2><div id="latest-posts" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div></section>
+    <section><h2><span class="sec-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h6"/></svg></span>Dernières lois</h2><div id="latest-laws" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div></section>
+    <section><h2><span class="sec-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l7 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M16 8.5a4 4 0 0 1 0 7"/></svg></span>Annonces de l’ONU</h2><div id="latest-ann" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div>
+      <p style="margin-top:.4rem"><a href="annonces.html">Toutes les annonces →</a></p></section>
   </div>
+  <section><h2><span class="sec-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></span>Annonces des factions</h2><div id="latest-posts" class="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div></section>
 </main>
 <footer id="site-footer"></footer>
 <script type="module">
 import { selectDocs } from "./js/firebase.js";
 import { onReady, esc, fmtDate, $ } from "./js/common.js";
 
+const excerpt = (t) => { const x = String(t || "").replace(/[#*_]/g, "").replace(/\s+/g, " ").trim(); return x.length > 150 ? x.slice(0, 150) + "…" : x; };
+
 onReady(async () => {
-  const [books, laws, posts] = await Promise.all([
+  const [books, laws, anns, posts] = await Promise.all([
     selectDocs("books", ["order", "title", "description"], { orderBy: "order" }),
     selectDocs("laws", ["number", "title", "bookTitle", "createdAt"], { orderBy: "createdAt", desc: true, limit: 6 }),
+    selectDocs("announcements", ["title", "content", "authorPseudo", "createdAt"], { orderBy: "createdAt", desc: true, limit: 4 }).catch(() => []),
     selectDocs("posts", ["title", "factionId", "factionName", "createdAt"], { orderBy: "createdAt", desc: true, limit: 6 })
   ]);
   $("#books").innerHTML = books.length ? books.map(b => `
@@ -39,9 +44,13 @@ onReady(async () => {
   $("#latest-laws").innerHTML = laws.length ? laws.map(l => `
     <div class="row"><a href="loi.html?id=${esc(l.id)}"><h3>${esc(l.number)} — ${esc(l.title)}</h3></a>
     <p class="meta">${esc(l.bookTitle)} · publiée le ${fmtDate(l.createdAt)}</p></div>`).join("") : '<p class="empty">Aucune loi publiée pour le moment.</p>';
+  $("#latest-ann").innerHTML = anns.length ? anns.map(a => `
+    <div class="row"><a href="annonces.html#a-${esc(a.id)}"><h3>${esc(a.title)}</h3></a>
+    <p class="meta">${fmtDate(a.createdAt)}${a.authorPseudo ? " · " + esc(a.authorPseudo) : ""}</p>
+    <p>${esc(excerpt(a.content))}</p></div>`).join("") : '<p class="empty">Aucune annonce officielle pour le moment.</p>';
   $("#latest-posts").innerHTML = posts.length ? posts.map(p => `
     <div class="row"><a href="faction.html?id=${esc(p.factionId)}"><h3>${esc(p.title)}</h3></a>
-    <p class="meta">${esc(p.factionName)} · ${fmtDate(p.createdAt)}</p></div>`).join("") : '<p class="empty">Aucune annonce pour le moment.</p>';
+    <p class="meta">${esc(p.factionName)} · ${fmtDate(p.createdAt)}</p></div>`).join("") : '<p class="empty">Aucune annonce de faction pour le moment.</p>';
 }, { eager: true });
 </script>
 </body></html>

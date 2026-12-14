@@ -144,8 +144,10 @@ function renderChrome(user, profile) {
        <button type="button" id="lois-btn" class="nav-btn${["lois.html", "livre.html", "loi.html"].includes(here) ? " current" : ""}" aria-haspopup="true" aria-expanded="false">Lois ▾</button>
        <div class="menu hidden" id="lois-menu"></div>
      </div>`,
+    link("annonces.html", "Annonces"),
     link("factions.html", "Factions", ["factions.html", "faction.html"]),
-    link("joueurs.html", "Joueurs", ["joueurs.html", "profil.html"])
+    link("joueurs.html", "Joueurs", ["joueurs.html", "profil.html"]),
+    link("annonces.html", "Annonces")
   ];
   if (role === "chef") nav.push(link("chef.html", "Ma faction"));
   if (role === "juge" || role === "admin") nav.push(link("juge.html", "Espace judiciaire", ["juge.html", "import.html"]));

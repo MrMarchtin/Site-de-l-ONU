@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Annonces — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <div id="judge-nav"></div>
+  <h1 class="page-title">Annonces de l’ONU</h1>
+  <p class="lead">Communiqués officiels publiés par les juges et magistrats du serveur.</p>
+  <form id="editor" class="panel hidden">
+    <h3 id="editor-title" style="margin-top:0">Publier une annonce</h3>
+    <input type="hidden" name="id">
+    <label for="a-title">Titre</label>
+    <input id="a-title" name="title" type="text" required maxlength="150">
+    <label for="a-content">Contenu</label>
+    <textarea id="a-content" name="content" required maxlength="5000" style="min-height:180px"></textarea>
+    <p class="hint">Séparez les paragraphes par une ligne vide. Une ligne qui commence par <code># </code> devient un titre, par <code>- </code> un élément de liste.</p>
+    <div class="actions">
+      <button class="btn" type="submit" id="a-submit">Publier l’annonce</button>
+      <button class="btn secondary hidden" type="button" id="a-cancel">Annuler la modification</button>
+    </div>
+  </form>
+  <div id="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { db, doc, addDoc, updateDoc, deleteDoc, collection, serverTimestamp, selectDocs } from "./js/firebase.js";
+import { onReady, esc, fmtDate, renderLaw, toast, authError, $ } from "./js/common.js";
+
+let items = [], canEdit = false, me = null, uid = null;
+
+async function load() {
+  items = await selectDocs("announcements", ["title", "content", "authorPseudo", "createdAt", "updatedAt"], { orderBy: "createdAt", desc: true });
+  render();
+}
+
+function render() {
+  $("#list").innerHTML = items.length ? items.map(a => `
+    <article class="law-page" id="a-${esc(a.id)}" style="margin-top:1rem">
+      <h3 style="font-size:1.35rem">${esc(a.title)}</h3>
+      <p class="meta">Publiée le ${fmtDate(a.createdAt)}${a.authorPseudo ? " par " + esc(a.authorPseudo) : ""}${a.updatedAt ? " · modifiée le " + fmtDate(a.updatedAt) : ""}</p>
+      <div class="law-text" style="font-size:1rem">${renderLaw(a.content)}</div>
+      ${canEdit ? `<div class="actions"><button class="btn secondary small" data-edit="${esc(a.id)}">Modifier</button><button class="btn danger small" data-del="${esc(a.id)}">Supprimer</button></div>` : ""}
+    </article>`).join("") : '<p class="empty">Aucune annonce officielle pour le moment.</p>';
+  const h = location.hash.slice(1), t = h && document.getElementById(h);
+  if (t) t.scrollIntoView();
+}
+
+function resetForm() {
+  const f = $("#editor"); f.reset(); f.id.value = "";
+  $("#editor-title").textContent = "Publier une annonce";
+  $("#a-submit").textContent = "Publier l’annonce";
+  $("#a-cancel").classList.add("hidden");
+}
+
+onReady(async (_u, _p, authP) => {
+  const [, session] = await Promise.all([load(), authP]);
+  const profile = session.profile;
+  uid = session.user && session.user.uid; me = profile;
+  canEdit = !!profile && (profile.role === "juge" || profile.role === "admin");
+  if (!canEdit) return;
+  $("#judge-nav").innerHTML = '<nav class="subnav" aria-label="Espace judiciaire"><a href="juge.html">Livres et lois</a><a href="annonces.html" aria-current="page">Annonces</a><a href="import.html">Import</a><a href="convertisseur.html">Convertisseur</a></nav>';
+  $("#editor").classList.remove("hidden");
+  render();
+
+  $("#editor").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, id = f.id.value;
+    const btn = $("#a-submit"); btn.disabled = true;
+    try {
+      const data = { title: f.title.value.trim(), content: f.content.value.trim() };
+      if (id) await updateDoc(doc(db, "announcements", id), { ...data, updatedAt: serverTimestamp() });
+      else await addDoc(collection(db, "announcements"), { ...data, authorUid: uid, authorPseudo: me.pseudo, createdAt: serverTimestamp() });
+      toast(id ? "Annonce modifiée." : "Annonce publiée.", "ok");
+      resetForm(); await load();
+    } catch (err) { toast(authError(err), "error"); }
+    btn.disabled = false;
+  });
+  $("#a-cancel").onclick = resetForm;
+  $("#list").addEventListener("click", async (e) => {
+    const ed = e.target.closest("[data-edit]"), dl = e.target.closest("[data-del]");
+    if (ed) {
+      const a = items.find(x => x.id === ed.dataset.edit), f = $("#editor");
+      f.id.value = a.id; f.title.value = a.title; f.content.value = a.content;
+      $("#editor-title").textContent = "Modifier l’annonce";
+      $("#a-submit").textContent = "Enregistrer les modifications";
+      $("#a-cancel").classList.remove("hidden");
+      f.scrollIntoView({ behavior: "smooth" });
+    } else if (dl) {
+      if (!confirm("Supprimer cette annonce ?")) return;
+      try { await deleteDoc(doc(db, "announcements", dl.dataset.del)); toast("Annonce supprimée.", "ok"); await load(); }
+      catch (err) { toast(authError(err), "error"); }
+    }
+  });
+}, { eager: true });
+</script>
+</body></html>
