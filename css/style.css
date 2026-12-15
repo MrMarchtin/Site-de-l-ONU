@@ -319,3 +319,22 @@ nav > a, nav > .dropdown, nav > .auth { align-self: center; }
 .three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.2rem; }
 @media (max-width: 1000px) { .three-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 680px) { .three-col { grid-template-columns: 1fr; } }
+
+/* ===== Bandeau : une seule ligne, profil centré verticalement ===== */
+.bar { flex-wrap: nowrap; align-items: center; gap: 1rem; }
+.brand { flex: none; gap: .55rem; }
+.emblem { width: 34px; height: 34px; }
+.brand-text strong { font-size: .95rem; }
+nav { flex: 1 1 auto; min-width: 0; margin-left: .2rem; row-gap: .2rem; }
+nav a, .nav-btn { padding: 0 .68rem; font-size: .92rem; }
+.auth { flex: none; margin-left: 0; }
+@media (max-width: 900px) {
+  .bar { flex-wrap: wrap; }
+  .auth { margin-left: auto; width: auto; }
+  nav { order: 3; flex-basis: 100%; width: 100%; margin-left: 0; }
+}
+
+/* ===== Profil : le nom ne passe plus sous la bannière ===== */
+.p-head { align-items: flex-start; }
+.p-name { padding-top: 66px; padding-bottom: 0; }
+@media (max-width: 620px) { .p-name { padding-top: .4rem; } }

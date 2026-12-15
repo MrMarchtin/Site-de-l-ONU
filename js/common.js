@@ -172,7 +172,8 @@ function renderChrome(user, profile) {
         <span class="emblem">${EMBLEM}</span>
         <span class="brand-text"><strong>Organisation des Nations Unies</strong><small>Journal officiel du serveur</small></span>
       </a>
-      <nav aria-label="Navigation principale">${nav.join("")}<div class="auth">${auth_}</div></nav>
+      <nav aria-label="Navigation principale">${nav.join("")}</nav>
+      <div class="auth">${auth_}</div>
     </div>`;
     const btn = $("#lois-btn"), menu = $("#lois-menu");
     btn.addEventListener("pointerenter", () => { booksMenu(); }, { once: true });
