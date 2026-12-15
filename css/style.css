@@ -338,3 +338,6 @@ nav a, .nav-btn { padding: 0 .68rem; font-size: .92rem; }
 .p-head { align-items: flex-start; }
 .p-name { padding-top: 66px; padding-bottom: 0; }
 @media (max-width: 620px) { .p-name { padding-top: .4rem; } }
+
+nav a, .nav-btn { white-space: nowrap; }
+@media (max-width: 1180px) { nav a, .nav-btn { padding: 0 .5rem; } .bar { gap: .8rem; } }
