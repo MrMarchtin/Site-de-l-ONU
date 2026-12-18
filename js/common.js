@@ -8,7 +8,8 @@ export const ROLES = {
   chef: "Chef de faction",
   juge: "Juge / Magistrat",
   jugechef: "Magistrat & chef de faction",
-  admin: "Administrateur"
+  admin: "Administrateur",
+  serveur: "Serveur Minecraft (plugin)"
 };
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -146,7 +147,7 @@ function renderChrome(user, profile) {
        <div class="menu hidden" id="lois-menu"></div>
      </div>`,
     link("factions.html", "Factions", ["factions.html", "faction.html"]),
-    link("joueurs.html", "Joueurs", ["joueurs.html", "profil.html"])
+    link("joueurs.html", "Joueurs", ["joueurs.html", "profil.html", "classement.html"])
   ];
   if (role === "chef" || role === "jugechef") nav.push(link("chef.html", "Ma faction"));
   if (role === "juge" || role === "jugechef" || role === "admin") nav.push(link("juge.html", "Espace judiciaire", ["juge.html", "import.html", "annonces.html"]));

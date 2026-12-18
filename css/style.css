@@ -341,3 +341,24 @@ nav a, .nav-btn { padding: 0 .68rem; font-size: .92rem; }
 
 nav a, .nav-btn { white-space: nowrap; }
 @media (max-width: 1180px) { nav a, .nav-btn { padding: 0 .5rem; } .bar { gap: .8rem; } }
+
+/* ===== Classement du temps de jeu ===== */
+.rk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; margin: 1.2rem 0; }
+.rk-stats div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem; }
+.rk-stats strong { display: block; font-size: 1.5rem; line-height: 1.2; color: var(--blue-dd); }
+.rk-stats span { color: var(--muted); font-size: .85rem; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.4rem 0; }
+.podium .pd { text-align: center; padding: 1.2rem .8rem; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.podium .pd.p1 { border-color: #e0a800; box-shadow: 0 0 0 1px #e0a800, var(--shadow-lg); }
+.pd-medal { font-size: 1.8rem; line-height: 1; }
+.pd-name { font-weight: 700; font-size: 1.1rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 620px) { .podium { grid-template-columns: 1fr; } }
+.rk-avatar { position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, #009edb, #00587d); color: #fff; font-weight: 700; }
+.rk-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.rk-row { display: grid; grid-template-columns: 44px 40px minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .65rem .5rem; border-bottom: 1px solid var(--border); }
+.rk-row.me { background: var(--blue-l); border-radius: 10px; }
+.rk-pos { font-weight: 700; color: var(--muted); text-align: center; }
+.rk-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-bar { height: 6px; border-radius: 99px; background: var(--surface2); margin-top: .35rem; overflow: hidden; }
+.rk-bar i { display: block; height: 100%; background: var(--blue); border-radius: 99px; }
+.rk-time { font-weight: 600; color: var(--blue-dd); white-space: nowrap; }

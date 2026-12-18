@@ -7,7 +7,8 @@ export const ROLE_BADGES = {
   chef:   { name: "Chef de faction", icon: "👑", color: "#f2c14e" },
   juge:   { name: "Magistrat", icon: "⚖️", color: "#4aa8e8" },
   jugechef: { name: "Magistrat & chef de faction", icon: "⚖️", color: "#0d9488" },
-  admin:  { name: "Administrateur", icon: "🛡️", color: "#ff7a9c" }
+  admin:  { name: "Administrateur", icon: "🛡️", color: "#ff7a9c" },
+  serveur: { name: "Serveur Minecraft", icon: "🖥️", color: "#64748b" }
 };
 
 export function roleBadgeHtml(role) {

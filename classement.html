@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://minotar.net"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js"><link rel="modulepreload" href="js/firebase.js"><link rel="modulepreload" href="js/common.js"><link rel="stylesheet" href="css/style.css"><title>Classement du temps de jeu — ONU</title></head>
+<body>
+<header id="site-header"></header>
+<main class="container" id="main">
+  <h1 class="page-title">Les joueurs</h1>
+  <nav class="subnav" aria-label="Joueurs"><a href="joueurs.html">Annuaire</a><a href="classement.html" aria-current="page">Classement du temps de jeu</a></nav>
+  <h2 style="margin-top:0">Classement du temps de jeu</h2>
+  <p class="lead">Temps de jeu total de chaque joueur sur le serveur, mis à jour automatiquement.</p>
+  <div id="stats" class="rk-stats"></div>
+  <div id="podium" class="podium"></div>
+  <input id="search" type="text" placeholder="Rechercher un joueur…" aria-label="Rechercher un joueur" style="max-width:360px;margin:1rem 0 .4rem">
+  <div id="list"><div class="skeleton line"></div><div class="skeleton line"></div><div class="skeleton line"></div></div>
+  <p class="hint" id="note"></p>
+</main>
+<footer id="site-footer"></footer>
+<script type="module">
+import { selectDocs } from "./js/firebase.js";
+import { onReady, esc, $ } from "./js/common.js";
+
+const REFRESH_MS = 60000;
+let rows = [], status = null, uidByName = {}, myPseudo = "";
+
+function fmt(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return `${d} j ${h} h`;
+  if (h > 0) return `${h} h ${m} min`;
+  return `${m} min`;
+}
+const head = (name, size) => `<span class="rk-avatar" style="width:${size}px;height:${size}px"><span>${esc(name.slice(0, 1).toUpperCase())}</span><img src="https://minotar.net/helm/${encodeURIComponent(name)}/${size}.png" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+const who = (name) => { const uid = uidByName[name.toLowerCase()]; return uid ? `<a href="profil.html?id=${esc(uid)}">${esc(name)}</a>` : esc(name); };
+
+async function load() {
+  const [list, st, profs] = await Promise.all([
+    selectDocs("playtime", ["name", "seconds"], { orderBy: "seconds", desc: true, limit: 200 }),
+    selectDocs("serverStatus", ["updatedAt", "players", "totalSeconds", "online"]).catch(() => []),
+    Object.keys(uidByName).length ? Promise.resolve(null) : selectDocs("profiles", ["pseudo", "role"]).catch(() => [])
+  ]);
+  rows = list;
+  status = st.find(s => s.id === "playtime") || null;
+  if (profs) profs.forEach(p => { if (p.pseudo && p.role !== "serveur") uidByName[p.pseudo.toLowerCase()] = p.id; });
+  render();
+}
+
+function render() {
+  const top = rows[0] ? rows[0].seconds : 1;
+  const when = status && status.updatedAt && status.updatedAt.toDate
+    ? status.updatedAt.toDate().toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "—";
+  $("#stats").innerHTML = rows.length ? `
+    <div><strong>${status ? status.players : rows.length}</strong><span>joueurs classés</span></div>
+    <div><strong>${fmt(status ? status.totalSeconds : rows.reduce((a, r) => a + r.seconds, 0))}</strong><span>de jeu cumulé</span></div>
+    <div><strong>${status ? status.online : "—"}</strong><span>en ligne actuellement</span></div>
+    <div><strong style="font-size:1.05rem;padding-top:.35rem">${esc(when)}</strong><span>dernière mise à jour</span></div>` : "";
+
+  const q = $("#search").value.trim().toLowerCase();
+  const medals = ["🥇", "🥈", "🥉"];
+  $("#podium").innerHTML = rows.length >= 3 && !q ? rows.slice(0, 3).map((p, i) => `
+    <div class="pd p${i + 1}"><span class="pd-medal">${medals[i]}</span>${head(p.name, 64)}
+      <div class="pd-name">${who(p.name)}</div><div class="rk-time">${fmt(p.seconds)}</div></div>`).join("") : "";
+
+  const start = rows.length >= 3 && !q ? 3 : 0;
+  const shown = rows.map((p, i) => ({ ...p, rank: i + 1 })).slice(start).filter(p => p.name.toLowerCase().includes(q));
+  $("#list").innerHTML = rows.length ? (shown.length ? shown.map(p => `
+    <div class="rk-row${p.name === myPseudo ? " me" : ""}">
+      <span class="rk-pos">${p.rank}</span>${head(p.name, 40)}
+      <div style="min-width:0"><div class="rk-name">${who(p.name)}</div><div class="rk-bar"><i style="width:${Math.max(2, Math.round(p.seconds / top * 100))}%"></i></div></div>
+      <span class="rk-time">${fmt(p.seconds)}</span>
+    </div>`).join("") : '<p class="empty">Aucun joueur trouvé.</p>')
+    : '<p class="empty">Aucune donnée pour le moment : le classement apparaîtra dès que le serveur aura envoyé les temps de jeu.</p>';
+  $("#note").textContent = rows.length >= 200 ? "Les 200 premiers joueurs sont affichés." : "";
+}
+
+onReady(async (_u, _p, authP) => {
+  $("#search").addEventListener("input", render);
+  authP.then(s => { myPseudo = s.profile ? s.profile.pseudo : ""; render(); });
+  await load();
+  setInterval(() => { if (!document.hidden) load().catch(() => {}); }, REFRESH_MS);
+}, { eager: true });
+</script>
+</body></html>

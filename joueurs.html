@@ -4,6 +4,7 @@
 <header id="site-header"></header>
 <main class="container" id="main">
   <h1 class="page-title">Les joueurs</h1>
+  <nav class="subnav" aria-label="Joueurs"><a href="joueurs.html" aria-current="page">Annuaire</a><a href="classement.html">Classement du temps de jeu</a></nav>
   <p class="lead">Les citoyens inscrits sur le site. Cliquez sur un joueur pour voir son profil, ses badges et les factions qu’il soutient.</p>
   <input id="search" type="text" placeholder="Rechercher un pseudo…" aria-label="Rechercher un joueur" style="max-width:360px;margin:.6rem 0 1.2rem">
   <div id="players" class="grid"><div class="skeleton" style="min-height:90px"></div><div class="skeleton" style="min-height:90px"></div><div class="skeleton" style="min-height:90px"></div></div>
@@ -17,7 +18,7 @@ import { roleBadgeHtml } from "./js/badges.js";
 
 const LIMIT = 100;
 onReady(async () => {
-  const list = await selectDocs("profiles", ["pseudo", "role", "avatarImg", "factionName"], { orderBy: "pseudo", limit: LIMIT });
+  const list = (await selectDocs("profiles", ["pseudo", "role", "avatarImg", "factionName"], { orderBy: "pseudo", limit: LIMIT })).filter(p => p.role !== "serveur");
   function render() {
     const q = $("#search").value.trim().toLowerCase();
     const shown = list.filter(p => (p.pseudo || "").toLowerCase().includes(q));
